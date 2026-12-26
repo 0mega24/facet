@@ -1,0 +1,106 @@
+# An example of ~/.config/facet/config.toml. The keys and pages that it does not name are built in: see
+# internal/config/builtin.toml.
+
+# The compositor says which app has the focus and when the screen is locked. Without a [desktop], facet never locks and
+# no page follows an app. Any program can take this role: see "Sources" in the README.
+[desktop]
+source = "shale"
+ignore = ["google-chrome", "firefox"]
+
+[sources.shale]
+builtin = "shale"
+
+# A file is a source too. Each time that it changes, so do the keys.
+[sources.lattice]
+file = "~/.local/state/lattice/state.json"
+
+[theme]
+from = "lattice.palette"
+
+[deck]
+brightness = 70
+left = ["home", "mic", "notices"]
+
+[pages.home]
+title = "Home"
+icon = "house"
+rows = [["@music", "@sound", "@talk"], ["@apps", "@games", "@stream"], ["@system", "", "lock"]]
+
+[pages.apps]
+title = "Apps"
+icon = "layout-grid"
+rows = [["terminal", "editor"], ["krita", "blender"]]
+
+# This page opens by itself while Krita has the focus.
+[pages.krita]
+title = "Krita"
+icon = "brand/krita"
+follow = ["krita", "org.kde.krita"]
+rows = [["undo", "redo"], ["brush", "eraser"], ["smaller", "bigger"]]
+
+[keys.notices]
+icon = "bell"
+label = "Notices"
+badge = "{lattice.desktop.waiting}"
+press = "run latticectl open controls"
+
+[keys.lock]
+icon = "lock"
+label = "Lock"
+press = "run latticectl lock"
+hold = "run systemctl suspend"
+
+[keys.terminal]
+icon = "brand/ghostty"
+label = "Terminal"
+press = "app com.mitchellh.ghostty ghostty"
+hold = "run ghostty"
+
+[keys.editor]
+icon = "brand/zedindustries"
+label = "Zed"
+press = "app dev.zed.Zed zeditor"
+
+[keys.krita]
+icon = "brand/krita"
+label = "Krita"
+press = "app *krita krita"
+
+[keys.blender]
+icon = "brand/blender"
+label = "Blender"
+press = "app blender blender"
+
+[keys.undo]
+icon = "undo-2"
+label = "Undo"
+press = "keys ctrl+z"
+repeat = true
+
+[keys.redo]
+icon = "redo-2"
+label = "Redo"
+press = "keys ctrl+shift+z"
+repeat = true
+
+[keys.brush]
+icon = "brush"
+label = "Brush"
+press = "keys b"
+
+[keys.eraser]
+icon = "eraser"
+label = "Eraser"
+press = "keys e"
+
+[keys.smaller]
+icon = "minus"
+label = "Smaller"
+press = "keys bracketleft"
+repeat = true
+
+[keys.bigger]
+icon = "plus"
+label = "Bigger"
+press = "keys bracketright"
+repeat = true

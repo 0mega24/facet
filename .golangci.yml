@@ -1,0 +1,71 @@
+version: "2"
+
+run:
+  timeout: 5m
+
+linters:
+  default: none
+  enable:
+    - govet
+    - staticcheck
+    - errcheck
+    - errorlint
+    - revive
+    - gosec
+    - modernize
+    - ineffassign
+    - unused
+    - depguard
+    - nolintlint
+    - misspell
+    - unconvert
+    - usestdlibvars
+    - gocritic
+  settings:
+    nolintlint:
+      require-explanation: true
+      require-specific: true
+      allow-unused: false
+    revive:
+      enable-default-rules: true
+      rules:
+        # A name like Fetch or Status says enough; a forced doc comment only repeats it.
+        - name: exported
+          disabled: true
+    depguard:
+      rules:
+        banned:
+          files: ["$all"]
+          deny:
+            - pkg: io/ioutil
+              desc: use io and os
+            - pkg: github.com/pkg/errors
+              desc: use errors and fmt.Errorf with %w
+    gosec:
+      excludes:
+        - G115 # numbers of pixels and bytes, all far below the limits
+        - G204 # to run the user's commands is the job
+        - G304 # so is to read the user's files
+        - G103 # one ioctl
+        - G704 # the addresses are those of the user's own session
+  exclusions:
+    generated: lax
+    # Close after a read, and prints to a terminal: nothing to do about a fault.
+    presets: [std-error-handling]
+    rules:
+      # Tests make files and sockets of their own.
+      - path: _test\.go
+        linters: [gosec]
+
+formatters:
+  enable:
+    - gofumpt
+    - gci
+  settings:
+    gci:
+      sections:
+        - standard
+        - default
+        - localmodule
+  exclusions:
+    generated: lax

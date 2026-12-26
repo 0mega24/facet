@@ -1,0 +1,314 @@
+package deck
+
+import (
+	"fmt"
+	"math"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/0mega24/facet/internal/config"
+	"github.com/0mega24/facet/internal/draw"
+)
+
+// place is one key of the device, with what stands on it now.
+type place struct {
+	config.Cell
+	look config.Look
+	item any
+	gray bool
+}
+
+func (p *place) readout() bool {
+	return p.Key.Type == "readout" || p.Key.Type == "graph" || p.look.Look == "readout" || p.look.Look == "big"
+}
+
+// lay gives the keys of the device: the left column, the page, and what a larger deck has room for.
+func (a *App) lay() []place {
+	m := &a.dev.Model
+	page := a.cfg.Pages[a.current()]
+	out := make([]place, m.Keys())
+	put := func(x, y int, c config.Cell) {
+		if x < m.Cols && y >= 0 && y < m.Rows {
+			out[y*m.Cols+x] = a.fill(c)
+		}
+	}
+	left := 1
+	if m.Cols == config.PageCols {
+		left = 0 // its dials do the work of the column
+		a.scroll = min(a.scroll, config.PageRows-m.Rows)
+	} else {
+		a.scroll = 0
+		for y, c := range page.Side {
+			put(0, y, c)
+		}
+	}
+	for y, row := range page.Cells {
+		for x, c := range row {
+			put(left+x, y-a.scroll, c)
+		}
+	}
+	if a.current() == config.Home {
+		free := func(y int) bool {
+			return y < len(page.Cells) && page.Cells[y][config.PageCols-1].Key == nil
+		}
+		y := 0
+		for _, k := range a.guests() {
+			for !free(y) && y < config.PageRows {
+				y++
+			}
+			put(left+config.PageCols-1, y-a.scroll, config.Cell{Name: "guest", Key: k, Of: 1})
+			y++
+		}
+	}
+	if m.Cols > left+config.PageCols && !a.locked() {
+		if side := a.cfg.Pages[a.cfg.Deck.Side]; side != nil {
+			for y, row := range side.Cells {
+				for x, c := range row {
+					put(left+config.PageCols+x, y, c)
+				}
+			}
+		}
+		for x, c := range a.cfg.Bottom() {
+			put(left+x, config.PageRows, c)
+		}
+	}
+	return out
+}
+
+// guests are the things that run now, at most two.
+func (a *App) guests() (all []*config.Key) {
+	names := []string{}
+	for name, k := range a.cfg.Keys {
+		if k.IfGuest.True(a.store) {
+			names = append(names, name)
+		}
+	}
+	slices.Sort(names)
+	for _, name := range names {
+		all = append(all, a.cfg.Keys[name])
+	}
+	for _, p := range a.puts {
+		all = append(all, p.key)
+	}
+	return all[:min(len(all), 2)]
+}
+
+// fill finds the item of a cell and the state of its key.
+func (a *App) fill(c config.Cell) place {
+	p := place{Cell: c}
+	if c.Key == nil {
+		return p
+	}
+	if c.Key.From != "" {
+		list, _ := a.store.Value(c.Key.From).([]any)
+		if c.Part >= len(list) {
+			return place{}
+		}
+		p.item = list[c.Part]
+	}
+	v := scope{store: a.store, item: p.item}
+	if c.Key.Type == "graph" && v.Value(c.Key.Value) == nil {
+		return place{} // no such card
+	}
+	p.look = c.Key.Look
+	changed := false
+	for i := range c.Key.States {
+		if s := &c.Key.States[i]; s.If.True(v) {
+			p.look, changed = p.look.With(&s.Look), true
+			break
+		}
+	}
+	if !changed && c.Key.IfOn.True(v) {
+		p.look.Look = "on"
+	}
+	if p.gray = c.Key.Needs != "" && !c.Key.IfNeeds.True(v); p.gray && p.readout() {
+		return place{} // nothing to tell
+	}
+	return p
+}
+
+func (a *App) tile(index int, p *place, now time.Time) draw.Tile {
+	if p.Key == nil {
+		return draw.Tile{}
+	}
+	v := scope{store: a.store, item: p.item}
+	say := func(text string) string { return config.Fill(text, v, nil) }
+	t := draw.Tile{
+		Icon: say(p.look.Icon), Label: say(p.look.Label), Badge: say(p.look.Badge), Picture: say(p.look.Picture),
+		Big: p.look.Look == "big",
+	}
+	t.Look = map[string]draw.Look{
+		"": draw.Button, "button": draw.Button, "place": draw.Place, "on": draw.On, "yellow": draw.Yellow, "red": draw.Red,
+		"gray": draw.Gray, "readout": draw.Readout, "big": draw.Readout,
+	}[p.look.Look]
+	if p.readout() {
+		t.Look = draw.Readout
+	}
+	if p.gray {
+		t.Look = draw.Gray
+	}
+	if t.Badge == "0" {
+		t.Badge = ""
+	}
+	if len(t.Badge) > 2 {
+		t.Badge = "99"
+	}
+	switch p.Key.Type {
+	case "slider":
+		at := a.level(p, now)
+		t.Shape, t.First, t.Last = draw.Across, p.Part == 0, p.Part == p.Of-1
+		t.Fill = part(at/p.Key.Max, p.Part, p.Of)
+		t.Value = percent(at)
+		if !t.First {
+			t.Label = ""
+		}
+	case "fader":
+		at := a.level(p, now)
+		t.Shape, t.First, t.Value = draw.Up, p.Up, percent(at)
+		half := 0
+		if p.Up {
+			half = 1
+		}
+		t.Fill = part(at/p.Key.Max, half, 2)
+	case "graph":
+		if p.Part == 0 {
+			n, ok := config.Number(v.Value(p.Key.Value))
+			t.Value = "-"
+			if ok {
+				t.Value = percent(n)
+			}
+			break
+		}
+		t = draw.Tile{Look: draw.Readout, Shape: draw.Graph}
+		h := a.history[p.Key.Value]
+		end := len(h) - draw.Samples*(p.Of-1-p.Part)
+		for i := range t.Graph {
+			if at := end - draw.Samples + i; at >= 0 && at < len(h) {
+				t.Graph[i] = h[at]
+			}
+		}
+	default:
+		t.Value = say(p.look.Value)
+	}
+	if h := a.pressed[index]; h != nil && h.hold != "" && !h.done {
+		t.Hold = math.Round(20*float64(now.Sub(h.since))/float64(holdTime)) / 20
+	}
+	if e, ok := a.edges[index]; ok && now.Before(e.until) {
+		t.Edge = e.kind
+	}
+	if a.teach.lit && a.teach.key == index {
+		t.Edge = draw.Lit
+	}
+	return t
+}
+
+func percent(v float64) string { return fmt.Sprintf("%.0f%%", v) }
+
+// part is how full one of some equal parts of a bar is.
+func part(level float64, index, of int) float64 {
+	return min(max(level*float64(of)-float64(index), 0), 1)
+}
+
+// level is the value of a slider, or where the hand has put it a moment ago.
+func (a *App) level(p *place, now time.Time) float64 {
+	if l, ok := a.levels[a.levelID(p)]; ok && now.Before(l.until) {
+		return l.value
+	}
+	v, _ := config.Number(scope{store: a.store, item: p.item}.Value(p.Key.Value))
+	return v
+}
+
+func (a *App) levelID(p *place) string {
+	return config.Fill(p.Key.Set, scope{store: a.store, item: p.item}, nil)
+}
+
+// render sends the pictures that are not on the deck yet.
+func (a *App) render(now time.Time) {
+	a.store["deck"] = map[string]any{"page": a.current()}
+	if a.dev == nil {
+		return
+	}
+	a.places = a.lay()
+	light := a.cfg.Deck.Brightness
+	if part := a.cfg.Pages[a.current()].Brightness; part > 0 {
+		light = max(light*part/100, 1)
+	}
+	if a.asleep(now) {
+		light = 0
+	}
+	palette := a.palette(now)
+	fail := func(err error) bool {
+		if err != nil {
+			a.unplugged(err)
+		}
+		return err != nil
+	}
+	if light != a.light {
+		if fail(a.dev.SetBrightness(light)) {
+			return
+		}
+		a.light = light
+	}
+	for i := range a.places {
+		next := shown{a.tile(i, &a.places[i], now), palette, true}
+		if next == a.shown[i] {
+			continue
+		}
+		if fail(a.dev.SetKey(i, a.painter.Tile(&next.tile, &palette))) {
+			return
+		}
+		a.shown[i] = next
+	}
+	w := 0
+	if a.dev.Model.Dials > 0 {
+		w = a.dev.Model.StripW / a.dev.Model.Dials
+	}
+	for i := range a.strip {
+		next := shownZone{a.zone(i, now), palette, true}
+		if next == a.strip[i] {
+			continue
+		}
+		if fail(a.dev.SetStrip(i*w, a.painter.Zone(&next.zone, w, a.dev.Model.StripH, &palette))) {
+			return
+		}
+		a.strip[i] = next
+	}
+}
+
+func (a *App) zone(i int, now time.Time) draw.Zone {
+	if i >= len(a.cfg.Deck.Dials) {
+		return draw.Zone{}
+	}
+	d := &a.cfg.Deck.Dials[i]
+	switch {
+	case d.Key != "":
+		p := a.fill(config.Cell{Name: d.Key, Key: a.cfg.Keys[d.Key], Of: 1})
+		at := a.level(&p, now)
+		title := config.Fill(p.look.Label, a.store, nil)
+		if p.look.Look != "gray" {
+			title += " " + percent(at)
+		}
+		return draw.Zone{Title: title, HasLevel: true, Level: min(at/p.Key.Max, 1)}
+	case a.locked():
+		return draw.Zone{}
+	case d.Turn == "pages":
+		return draw.Zone{Title: a.cfg.Pages[a.current()].Title, Note: d.Note}
+	case d.Turn == "rows":
+		return draw.Zone{Title: fmt.Sprintf("Rows %d and %d", a.scroll+1, a.scroll+2), Note: d.Note}
+	}
+	return draw.Zone{Title: d.Note}
+}
+
+// order is the pages in the order of Home, for a dial that turns through them.
+func (a *App) order() []string {
+	all := []string{config.Home}
+	for _, row := range a.cfg.Pages[config.Home].Rows {
+		for _, entry := range row {
+			if page, ok := strings.CutPrefix(entry, "@"); ok {
+				all = append(all, page)
+			}
+		}
+	}
+	return all
+}

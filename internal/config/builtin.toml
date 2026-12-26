@@ -1,0 +1,365 @@
+# The keys, pages and sources that every deck has. Your own file adds to them, and one with the same name replaces it.
+
+[deck]
+brightness = 70
+left = ["home", "mic", ""]
+side = "talk"
+bottom = ["sound:4"]
+dials = [
+  { turn = "pages", press = "page home", note = "Press: Home" },
+  { key = "sound", press = "send audio mute" },
+  { key = "mic-level", press = "send audio mic-mute" },
+  { turn = "rows", note = "Turn: rows" },
+]
+
+[sources.audio]
+builtin = "audio"
+[sources.media]
+builtin = "media"
+[sources.system]
+builtin = "system"
+[sources.games]
+builtin = "games"
+[sources.obs]
+builtin = "obs"
+[sources.vesktop]
+builtin = "vesktop"
+
+# ---- Pages ----
+
+[pages.home]
+title = "Home"
+icon = "house"
+rows = [["@music", "@sound", "@talk"], ["@games", "@stream"], ["@system"]]
+
+[pages.music]
+title = "Music"
+icon = "music"
+hold = "run playerctl play-pause"
+about = "Opens Music. Hold: play or pause"
+rows = [["cover", "song", "song-time"], ["prev", "play", "next", "shuffle"]]
+
+[pages.sound]
+title = "Sound"
+icon = "volume-2"
+hold = "send audio mute"
+about = "Opens Sound. Hold: mute"
+rows = [["sound:4"], ["mic-level:4"], ["", "", "", "per-app"]]
+
+[pages.per-app]
+title = "Per app"
+icon = "sliders-horizontal"
+rows = [["app-fader:4"], ["app-fader:4"], ["", "", "", "per-app"]]
+
+[pages.talk]
+title = "Talk"
+icon = "brand/discord"
+about = "Opens Talk"
+rows = [["call", "call-time"], ["deafen", "camera", "", "hang-up"]]
+
+[pages.games]
+title = "Games"
+icon = "gamepad-2"
+about = "Opens Games"
+rows = [["game:3"], ["prism", "prism-size", "steam", "steam-size"], ["pack-update", "pack-version", "pack-minecraft"]]
+
+[pages.stream]
+title = "Stream"
+icon = "radio"
+about = "Opens Stream"
+rows = [["live", "record", "clip"], [], ["lost", "encoder"]]
+
+[pages.system]
+title = "System"
+icon = "activity"
+about = "Opens System"
+rows = [["cpu:2", "memory:2"], ["gpu0:2", "gpu1:2"], ["disk"]]
+
+[pages.locked]
+title = "Locked"
+icon = "lock"
+left = ["locked", "mic", ""]
+rows = [["", "hour", "minute"], ["prev", "play", "next"]]
+
+# ---- The left column ----
+
+[keys.home]
+icon = "house"
+label = "Home"
+press = "page home"
+about = "Goes to Home"
+states = [{ when = "deck.page=home", look = "readout", icon = "none", value = "{clock.time}", label = "{clock.day}", about = "The time" }]
+
+[keys.mic]
+icon = "mic"
+label = "Mic"
+press = "send audio mic-mute"
+needs = "audio.mic"
+about = "Mutes your mic"
+states = [{ when = "audio.mic_muted", icon = "mic-off", label = "Muted", look = "red" }]
+
+[keys.locked]
+icon = "lock"
+type = "readout"
+
+# ---- Clock ----
+
+[keys.hour]
+type = "readout"
+look = "big"
+value = "{clock.hour}"
+
+[keys.minute]
+type = "readout"
+look = "big"
+value = "{clock.minute}"
+
+# ---- Music ----
+
+[keys.cover]
+type = "readout"
+icon = "music"
+picture = "{media.cover}"
+
+[keys.song]
+type = "readout"
+value = "{media.title}"
+label = "{media.artist}"
+
+[keys.song-time]
+type = "readout"
+value = "{media.position|time}"
+label = "of {media.length|time}"
+needs = "media.length"
+
+[keys.prev]
+icon = "skip-back"
+label = "Previous"
+press = "run playerctl previous"
+hold = "run playerctl position 10-"
+needs = "media.app"
+about = "The song before. Hold: 10 seconds back"
+
+[keys.play]
+icon = "play"
+label = "Play"
+press = "run playerctl play-pause"
+needs = "media.app"
+about = "Plays or pauses"
+states = [{ when = "media.playing", icon = "pause", label = "Pause", look = "on" }]
+
+[keys.next]
+icon = "skip-forward"
+label = "Next"
+press = "run playerctl next"
+hold = "run playerctl position 10+"
+needs = "media.app"
+about = "The next song. Hold: 10 seconds on"
+
+[keys.shuffle]
+icon = "shuffle"
+label = "Shuffle"
+press = "run playerctl shuffle Toggle"
+on = "media.shuffle"
+needs = "media.app"
+about = "Shuffle on or off"
+
+# ---- Sound ----
+
+[keys.sound]
+type = "slider"
+label = "Sound"
+value = "audio.level"
+set = "send audio level {to}"
+about = "Tap a part: that level. Hold: it glides there until you let go"
+states = [{ when = "audio.muted", label = "Muted", look = "gray" }]
+
+[keys.mic-level]
+type = "slider"
+label = "Mic"
+value = "audio.mic_level"
+set = "send audio mic-level {to}"
+about = "Tap a part: that gain. Hold: it glides there until you let go"
+states = [{ when = "audio.mic_muted", label = "Muted", look = "gray" }]
+
+[keys.per-app]
+icon = "sliders-horizontal"
+label = "Per app"
+press = "page per-app"
+about = "One fader for each app that plays sound"
+states = [{ when = "deck.page=per-app", look = "on", press = "page sound" }]
+
+[keys.app-fader]
+type = "fader"
+from = "audio.apps"
+icon = "{item.icon}"
+label = "{item.label}"
+value = "item.level"
+set = "send audio app-level {to} {item.name}"
+about = "The upper key makes this app louder, the lower one quieter"
+
+# ---- Talk ----
+
+[keys.call]
+type = "readout"
+value = "{audio.listener}"
+label = "hears you"
+states = [{ when = "!audio.listener", value = "No call", label = "mic is free" }]
+
+[keys.call-time]
+type = "readout"
+value = "{audio.listener_since|since}"
+label = "in call"
+states = [{ when = "!audio.listener", value = "-" }]
+
+[keys.deafen]
+icon = "headphones"
+label = "Deafen"
+press = "send audio deafen vesktop"
+needs = "vesktop.running"
+about = "Mutes you and the call"
+states = [{ when = "audio.deafened", icon = "headphone-off", label = "Deafened", look = "red" }]
+
+[keys.camera]
+icon = "video"
+label = "Camera"
+press = "send vesktop toggleCamera"
+needs = "vesktop.running"
+about = "Camera on or off"
+
+[keys.hang-up]
+icon = "phone-off"
+label = "Hang up"
+hold = "send vesktop disconnectFromVoiceChannel"
+needs = "vesktop.running"
+about = "Hold: leaves the call"
+
+# ---- Games ----
+
+[keys.game]
+from = "games.recent"
+icon = "pickaxe"
+label = "{item.name}"
+press = "app Minecraft* prismlauncher --launch {item.id}"
+hold = "run prismlauncher --show {item.id}"
+about = "Starts it, or goes to it. Hold: its settings"
+states = [{ when = "item.kind=steam", icon = "brand/steam", press = "app steam_app_{item.id} xdg-open steam://rungameid/{item.id}", hold = "run xdg-open steam://nav/games/details/{item.id}" }]
+
+[keys.prism]
+icon = "box"
+label = "Prism"
+press = "app org.prismlauncher.PrismLauncher prismlauncher"
+about = "Opens Prism Launcher"
+
+[keys.prism-size]
+type = "readout"
+value = "{games.prism_size|size}"
+label = "Prism"
+needs = "games.prism_size"
+
+[keys.steam]
+icon = "brand/steam"
+label = "Steam"
+press = "app steam steam"
+hold = "run steam steam://open/bigpicture"
+about = "Opens Steam. Hold: Big Picture"
+
+[keys.steam-size]
+type = "readout"
+value = "{games.steam_size|size}"
+label = "Steam"
+needs = "games.prism_size"
+
+[keys.pack-update]
+from = "games.updates"
+icon = "circle-arrow-up"
+label = "Update"
+press = "run prismlauncher --show {item.id}"
+hold = "send games skip {item.id}"
+about = "Shows the pack in Prism. Hold: skips this version"
+
+[keys.pack-version]
+type = "readout"
+from = "games.updates"
+value = "{item.version}"
+label = "{item.name}"
+
+[keys.pack-minecraft]
+type = "readout"
+from = "games.updates"
+value = "{item.minecraft}"
+label = "Minecraft"
+states = [{ when = "!item.minecraft", value = "Same", label = "Minecraft" }]
+
+# ---- Stream ----
+
+[keys.live]
+icon = "radio"
+label = "Go live"
+hold = "send obs stream"
+needs = "obs"
+about = "Hold: starts the stream, or ends it"
+states = [{ when = "obs.streaming", label = "{obs.stream_for|time}", look = "red" }]
+
+[keys.record]
+icon = "circle-dot"
+label = "Record"
+press = "send obs record"
+needs = "obs"
+about = "Starts or stops a recording"
+states = [{ when = "obs.recording", label = "{obs.record_for|time}", look = "red" }]
+
+[keys.clip]
+icon = "rewind"
+label = "Clip"
+press = "send obs clip"
+needs = "obs.replay"
+about = "Saves the last moments"
+
+[keys.lost]
+type = "readout"
+value = "{obs.lost}%"
+label = "lost"
+needs = "obs"
+
+[keys.encoder]
+type = "readout"
+value = "{obs.encoder}%"
+label = "OBS load"
+needs = "obs"
+
+[keys.recording]
+icon = "circle-dot"
+label = "{obs.record_for|time}"
+look = "red"
+press = "send obs record"
+guest = "obs.recording"
+about = "Stops the recording"
+
+# ---- System ----
+
+[keys.cpu]
+type = "graph"
+value = "system.cpu"
+label = "CPU"
+
+[keys.memory]
+type = "graph"
+value = "system.memory"
+label = "Memory"
+
+[keys.gpu0]
+type = "graph"
+value = "system.gpus.0.load"
+label = "{system.gpus.0.name}"
+
+[keys.gpu1]
+type = "graph"
+value = "system.gpus.1.load"
+label = "{system.gpus.1.name}"
+
+[keys.disk]
+type = "readout"
+value = "{system.disk_free|size}"
+label = "free"
+needs = "system.disk_free"

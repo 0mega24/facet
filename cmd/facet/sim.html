@@ -1,0 +1,53 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>facet</title>
+<style>
+  body { margin: 0; min-height: 100vh; display: grid; place-content: center; justify-items: center; gap: 1rem; background: #1b1b1e; color: #bbb; font: 14px system-ui }
+  #deck { position: relative; border-radius: 24px; overflow: hidden }
+  #deck img { display: block; width: min(92vw, 900px); image-rendering: auto }
+  #deck button { position: absolute; background: none; border: 0; border-radius: 12%; cursor: pointer; touch-action: none }
+  #deck button:focus-visible { outline: 3px solid #fff }
+  #dials { display: flex; gap: 1rem }
+</style>
+<div id="deck"><img alt="The deck"></div>
+<div id="dials"></div>
+<div>Hold a key as on the real deck.</div>
+<script>
+  const deck = document.getElementById("deck"), img = deck.firstChild
+  const say = (...parts) => fetch("/" + parts.join("/"), { method: "POST" })
+  const hands = (b, path) => {
+    let down = false
+    const set = (on) => { if (on !== down) { down = on; say(...path, on ? 1 : 0) } }
+    b.onpointerdown = (e) => { b.setPointerCapture(e.pointerId); set(true) }
+    b.onpointerup = b.onpointercancel = b.onblur = () => set(false)
+    b.onkeydown = (e) => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); set(true) } }
+    b.onkeyup = (e) => { if (e.key === " " || e.key === "Enter") set(false) }
+  }
+  fetch("/model").then((r) => r.json()).then((m) => {
+    const gap = Math.floor(m.Key / 4), step = m.Key + gap
+    let w = m.Cols * step + gap, h = m.Rows * step + gap, left = gap
+    if (m.StripH) { h += m.StripH + gap; left += (m.StripW + 2 * gap - w) / 2; w = m.StripW + 2 * gap }
+    for (let i = 0; i < m.Cols * m.Rows; i++) {
+      const b = document.createElement("button")
+      b.ariaLabel = "Key " + (i + 1)
+      b.style = `left:${100 * (left + (i % m.Cols) * step) / w}%;top:${100 * (gap + Math.floor(i / m.Cols) * step) / h}%;width:${100 * m.Key / w}%;height:${100 * m.Key / h}%`
+      hands(b, ["key", i])
+      deck.append(b)
+    }
+    for (let i = 0; i < m.Dials; i++) {
+      const box = document.createElement("span")
+      for (const [text, turn] of [["-", -1], ["press", 0], ["+", 1]]) {
+        const b = document.createElement("button")
+        b.textContent = text
+        if (turn) b.onclick = () => say("dial", i, turn)
+        else hands(b, ["push", i])
+        box.append(b)
+      }
+      document.getElementById("dials").append(box)
+    }
+  })
+  const next = () => { img.src = "/deck.png?" + performance.now() }
+  img.onload = () => setTimeout(next, 60)
+  img.onerror = () => setTimeout(next, 1000)
+  next()
+</script>

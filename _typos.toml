@@ -1,0 +1,2 @@
+[files]
+extend-exclude = ["internal/draw/fonts/", "go.sum"]

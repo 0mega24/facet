@@ -1,0 +1,8 @@
+# A plugin is a folder in ~/.config/facet/plugins. This one brings a source and a key; put "weather" in a row.
+[sources.weather]
+run = "./weather.sh"
+
+[keys.weather]
+type = "readout"
+value = "{weather.degrees}°"
+label = "{weather.sky}"

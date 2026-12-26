@@ -1,0 +1,112 @@
+package source
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"net"
+	"os"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/andreykaipov/goobs"
+	"github.com/andreykaipov/goobs/api/requests/scenes"
+)
+
+// obs talks to the websocket server of OBS (Tools, WebSocket Server Settings). It gives streaming, stream_for,
+// recording, record_for (seconds), replay, scene, lost and encoder (percent). It takes "stream", "record", "clip" and
+// "scene NAME".
+//
+// Options: config (the file of OBS with the port and the password), address.
+func obs(o options) Func {
+	return func(ctx context.Context, emit func(map[string]any), commands <-chan Command) error {
+		var server struct {
+			Port     int    `json:"server_port"`
+			Password string `json:"server_password"`
+		}
+		file := o.path("config", "~/.config/obs-studio/plugin_config/obs-websocket/config.json")
+		text, err := os.ReadFile(file)
+		if err != nil {
+			return err
+		}
+		if err := json.Unmarshal(text, &server); err != nil {
+			return fmt.Errorf("%s: %w", file, err)
+		}
+		address := net.JoinHostPort("127.0.0.1", strconv.Itoa(server.Port))
+		if other, ok := o["address"].(string); ok {
+			address = other
+		}
+		client, err := goobs.New(address, goobs.WithPassword(server.Password))
+		if err != nil {
+			return err
+		}
+		defer client.Disconnect() //nolint:errcheck // OBS may be gone already
+		tick := time.NewTicker(time.Second)
+		defer tick.Stop()
+		for {
+			values, err := obsValues(client)
+			if err != nil {
+				return err
+			}
+			emit(values)
+			select {
+			case <-tick.C:
+			case c := <-commands:
+				c.Done(obsDo(client, c.Words))
+				time.Sleep(50 * time.Millisecond) // OBS answers before it changes
+			case <-ctx.Done():
+				return nil
+			}
+		}
+	}
+}
+
+func obsValues(client *goobs.Client) (map[string]any, error) {
+	stream, err := client.Stream.GetStreamStatus()
+	if err != nil {
+		return nil, err
+	}
+	record, err := client.Record.GetRecordStatus()
+	if err != nil {
+		return nil, err
+	}
+	scene, err := client.Scenes.GetSceneList()
+	if err != nil {
+		return nil, err
+	}
+	stats, err := client.General.GetStats()
+	if err != nil {
+		return nil, err
+	}
+	replay := false
+	if r, err := client.Outputs.GetReplayBufferStatus(); err == nil { // an error when it is not set up
+		replay = r.OutputActive
+	}
+	lost := 0.0
+	if stream.OutputTotalFrames > 0 {
+		lost = 100 * stream.OutputSkippedFrames / stream.OutputTotalFrames
+	}
+	return map[string]any{
+		"streaming": stream.OutputActive, "stream_for": stream.OutputDuration / 1000, "lost": lost,
+		"recording": record.OutputActive, "record_for": record.OutputDuration / 1000,
+		"scene": scene.CurrentProgramSceneName, "replay": replay, "encoder": stats.CpuUsage,
+	}, nil
+}
+
+func obsDo(client *goobs.Client, words []string) error {
+	var err error
+	switch text := strings.Join(words, " "); {
+	case text == "stream":
+		_, err = client.Stream.ToggleStream()
+	case text == "record":
+		_, err = client.Record.ToggleRecord()
+	case text == "clip":
+		_, err = client.Outputs.SaveReplayBuffer()
+	case strings.HasPrefix(text, "scene "):
+		_, err = client.Scenes.SetCurrentProgramScene(scenes.NewSetCurrentProgramSceneParams().WithSceneName(text[6:]))
+	default:
+		err = fmt.Errorf("obs does not know %q", text)
+	}
+	return err
+}

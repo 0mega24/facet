@@ -1,0 +1,167 @@
+# facet as a user runs it, on a fake deck that the kernel shows as a USB device, with real sound and a real player.
+{ pkgs, facet }:
+let
+  song =
+    pkgs.runCommand "song.ogg"
+      {
+        nativeBuildInputs = [ pkgs.ffmpeg-headless ];
+      }
+      ''
+        ffmpeg -f lavfi -i anullsrc -t 600 -metadata title="A Long Song" -metadata artist="The Testers" -c:a libvorbis song.ogg
+        mv song.ogg $out
+      '';
+in
+pkgs.testers.runNixOSTest {
+  name = "facet-deck";
+  nodes.machine = {
+    imports = [ ./nixos-module.nix ];
+    boot.kernelModules = [ "uhid" ];
+    services.pipewire = {
+      enable = true;
+      pulse.enable = true;
+      alsa.enable = true;
+    };
+    users.users.me = {
+      isNormalUser = true;
+      uid = 1000;
+    };
+    # A login at the seat: the udev rule gives the deck to that user only.
+    services.getty.autologinUser = "me";
+    environment.systemPackages = [
+      facet
+      pkgs.pulseaudio
+      pkgs.playerctl
+      (pkgs.mpv.override { scripts = [ pkgs.mpvScripts.mpris ]; })
+    ];
+    virtualisation.memorySize = 1536;
+  };
+  testScript = ''
+    import json
+    import shlex
+    import time
+
+    HOME, MIC, LAST = 0, 5, 10
+
+
+    def fake(command):
+        answer = machine.succeed(f"echo {shlex.quote(command)} | ${pkgs.socat}/bin/socat -t 5 - UNIX-CONNECT:/run/fakedeck.sock").strip()
+        assert not answer.startswith("error"), answer
+        return answer
+
+
+    def user(command):
+        return machine.succeed(f"su me -c {shlex.quote('export XDG_RUNTIME_DIR=/run/user/1000; ' + command)}")
+
+
+    def until(what, check):
+        end = time.monotonic() + 20
+        while not check():
+            assert time.monotonic() < end, what
+            time.sleep(0.1)
+
+
+    def ask(do):
+        return json.loads(user(f"echo '{json.dumps({'do': do})}' | ${pkgs.socat}/bin/socat -t 5 - UNIX-CONNECT:/run/user/1000/facet.sock"))
+
+
+    def page(name):
+        until(f"page {name}", lambda: ask("status")["page"] == name)
+
+
+    def shot(name):
+        time.sleep(0.5)
+        fake(f"save /tmp/{name}.png")
+        machine.copy_from_machine(f"/tmp/{name}.png", "")
+
+
+    def values():
+        return ask("values")["values"]
+
+
+    machine.wait_for_unit("multi-user.target")
+    machine.wait_for_file("/run/user/1000/pipewire-0")
+    machine.succeed("systemd-run --unit fakedeck ${facet}/bin/fakedeck")
+    machine.wait_for_file("/run/fakedeck.sock")
+    NODE = "/sys/bus/hid/devices/*0FD9*/hidraw/hidraw*"  # QEMU has a hidraw device too
+    machine.wait_until_succeeds(f"ls -d {NODE}")
+
+    with subtest("only the user at the screen may open the deck"):
+        machine.succeed(f"udevadm settle; getfacl -p /dev/$(basename {NODE}) | grep user:me:rw")
+
+    user("pactl load-module module-null-sink media.class=Audio/Sink sink_name=desk sink_properties=device.description=Desk")
+    user("pactl load-module module-null-sink media.class=Audio/Source/Virtual sink_name=mic channel_map=mono")
+    user("pactl set-default-sink desk; pactl set-default-source mic; pactl set-sink-volume desk 10%")
+    user("systemd-run --user --unit player mpv --no-video --loop ${song}")
+    user("systemd-run --user --unit facet facet")
+    until("the light is on", lambda: json.loads(fake("state"))["Brightness"] == 70)
+    page("home")
+    until("all sources", lambda: values().get("audio", {}).get("mic") and values().get("media", {}).get("title") and "cpu" in values().get("system", {}))
+    shot("home")
+
+    with subtest("the mic key mutes the real mic"):
+        fake(f"tap {MIC}")
+        until("the mic is off", lambda: "yes" in user("pactl get-source-mute @DEFAULT_SOURCE@"))
+        until("facet knows", lambda: values()["audio"]["mic_muted"])
+        shot("muted")
+        fake(f"tap {MIC}")
+        until("the mic is on", lambda: "no" in user("pactl get-source-mute @DEFAULT_SOURCE@"))
+
+    with subtest("music"):
+        fake("tap 1")
+        page("music")
+        until("it plays", lambda: values()["media"].get("playing"))
+        shot("music")
+        fake("tap 7")
+        until("it pauses", lambda: "Paused" in user("playerctl status"))
+        until("facet knows", lambda: not values()["media"]["playing"])
+        before = float(user("playerctl position"))
+        fake("hold 8 800")
+        until("10 seconds on", lambda: float(user("playerctl position")) >= before + 9)
+        fake(f"tap {HOME}")
+
+    with subtest("sound"):
+        fake("tap 2")
+        page("sound")
+        fake("tap 2")
+        until("50 %", lambda: "50%" in user("pactl get-sink-volume @DEFAULT_SINK@"))
+        fake("hold 4 1000")
+        time.sleep(0.5)
+        level = values()["audio"]["level"]
+        assert 55 <= level <= 85, f"a glide up from 50 % for 0.7 s ends at {level}"
+        shot("sound")
+        fake("tap 14")
+        page("per-app")
+        fake("tap 6")  # the lower half of the fader
+        until("the player is quieter", lambda: values()["audio"]["apps"][0]["level"] == 95)
+        shot("per-app")
+        fake(f"tap {HOME}")
+
+    for key, name in {3: "talk", 6: "games", 7: "stream", 11: "system"}.items():
+        page("home")
+        fake(f"tap {key}")
+        page(name)
+        shot(name)
+        fake(f"tap {HOME}")
+
+    with subtest("a guest on home"):
+        page("home")
+        user("facet put build --value 62% --label build --for 1m")
+        shot("guest")
+
+    with subtest("a deck that is unplugged comes back"):
+        machine.succeed("systemctl stop fakedeck")
+        machine.wait_until_fails(f"ls -d {NODE}")
+        machine.succeed("systemd-run --unit fakedeck2 ${facet}/bin/fakedeck")
+        machine.wait_until_succeeds(f"ls -d {NODE}")
+        until("the pictures are back", lambda: json.loads(fake("state"))["Pictures"] >= 15)
+        fake("tap 1")
+        page("music")
+
+    state = json.loads(fake("state"))
+    assert "Fault" not in state, state
+    print(user("ps -o rss=,time= -C .facet-wrapped"))
+    # The boot logo again, and no child left behind.
+    user("systemctl --user stop facet")
+    machine.fail("pgrep -f 'pactl subscribe'")
+  '';
+}
