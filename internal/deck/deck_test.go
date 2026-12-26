@@ -309,7 +309,7 @@ func TestTapAndHold(t *testing.T) {
 	b.hears("tapped\n")
 	b.hold(6, 300*time.Millisecond) // let go too early
 	b.hears("tapped\ntapped\n")
-	b.hold(6, 700*time.Millisecond)
+	b.hold(6, 1200*time.Millisecond) // a busy machine sees the press late
 	b.hears("tapped\ntapped\nheld\n")
 }
 

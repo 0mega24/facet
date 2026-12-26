@@ -3,14 +3,19 @@ package source
 import (
 	"context"
 	"errors"
+	"maps"
 	"net"
 	"os"
+	"path/filepath"
+	"reflect"
 	"strings"
+	"syscall"
 	"time"
 )
 
 // vesktop reaches the shortcuts of Vesktop. It gives running, and takes the name of a shortcut, such as toggleCamera or
-// disconnectFromVoiceChannel. Vesktop tells no state back.
+// disconnectFromVoiceChannel. With the plugin in vencord/ it also gives the call: channel, since, count, people (name,
+// speaking, muted), muted, deafened, camera, sharing; and caller and mentions.
 func vesktop(ctx context.Context, emit func(map[string]any), commands <-chan Command) error {
 	address := os.Getenv("XDG_RUNTIME_DIR") + "/vesktop.sock"
 	say := func(text string) error {
@@ -25,13 +30,28 @@ func vesktop(ctx context.Context, emit func(map[string]any), commands <-chan Com
 		_, err = conn.Write([]byte("run-shortcut " + text + "\n"))
 		return err
 	}
-	tick := time.NewTicker(3 * time.Second)
+	tick := time.NewTicker(time.Second / 4)
 	defer tick.Stop()
-	was := false
-	for first := true; ; first = false {
-		if is := say("") == nil; is != was || first {
-			was = is
-			emit(map[string]any{"running": is})
+	call := filepath.Join(filepath.Dir(address), "facet-discord.json")
+	before := map[string]any{}
+	running := false
+	for n := 0; ; n++ {
+		if n%12 == 0 {
+			running = say("") == nil
+		}
+		next := map[string]any{"running": running}
+		if running {
+			maps.Copy(next, readCall(call))
+		}
+		if !reflect.DeepEqual(next, before) {
+			change := maps.Clone(next)
+			for name := range before {
+				if _, ok := next[name]; !ok {
+					change[name] = nil
+				}
+			}
+			before = next
+			emit(change)
 		}
 		select {
 		case <-tick.C:
@@ -45,4 +65,18 @@ func vesktop(ctx context.Context, emit func(map[string]any), commands <-chan Com
 			return nil
 		}
 	}
+}
+
+// readCall gives what the plugin wrote, or nothing when the Discord that wrote it is gone.
+func readCall(path string) map[string]any {
+	values, err := readFile(path)
+	if err != nil {
+		return nil
+	}
+	pid, _ := values["pid"].(float64)
+	if pid < 1 || syscall.Kill(int(pid), 0) != nil {
+		return nil
+	}
+	delete(values, "pid")
+	return values
 }

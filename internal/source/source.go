@@ -365,7 +365,7 @@ func watchFile(path string) Func {
 }
 
 func readFile(path string) (map[string]any, error) {
-	text, err := os.ReadFile(path)
+	text, err := os.ReadFile(path) //nolint:gosec // the user names the file, or it is in their own runtime folder
 	if err != nil {
 		return nil, err
 	}

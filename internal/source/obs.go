@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -15,8 +16,8 @@ import (
 )
 
 // obs talks to the websocket server of OBS (Tools, WebSocket Server Settings). It gives streaming, stream_for,
-// recording, record_for (seconds), replay, scene, lost and encoder (percent). It takes "stream", "record", "clip" and
-// "scene NAME".
+// recording, record_for (seconds), replay, scene, lost and encoder (percent). It takes "stream", "record", "replay" (the
+// replay buffer on or off), "clip" and "scene NAME".
 //
 // Options: config (the file of OBS with the port and the password), address.
 func obs(o options) Func {
@@ -87,8 +88,12 @@ func obsValues(client *goobs.Client) (map[string]any, error) {
 	if stream.OutputTotalFrames > 0 {
 		lost = 100 * stream.OutputSkippedFrames / stream.OutputTotalFrames
 	}
+	all := []any{}
+	for _, one := range slices.Backward(scene.Scenes) { // OBS gives the last one first
+		all = append(all, map[string]any{"name": one.SceneName, "shown": one.SceneName == scene.CurrentProgramSceneName})
+	}
 	return map[string]any{
-		"streaming": stream.OutputActive, "stream_for": stream.OutputDuration / 1000, "lost": lost,
+		"scenes": all, "streaming": stream.OutputActive, "stream_for": stream.OutputDuration / 1000, "lost": lost,
 		"recording": record.OutputActive, "record_for": record.OutputDuration / 1000,
 		"scene": scene.CurrentProgramSceneName, "replay": replay, "encoder": stats.CpuUsage,
 	}, nil
@@ -101,6 +106,8 @@ func obsDo(client *goobs.Client, words []string) error {
 		_, err = client.Stream.ToggleStream()
 	case text == "record":
 		_, err = client.Record.ToggleRecord()
+	case text == "replay":
+		_, err = client.Outputs.ToggleReplayBuffer()
 	case text == "clip":
 		_, err = client.Outputs.SaveReplayBuffer()
 	case strings.HasPrefix(text, "scene "):

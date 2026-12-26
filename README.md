@@ -63,6 +63,33 @@ KERNEL=="hidraw*", SUBSYSTEM=="hidraw", KERNELS=="*:0FD9:*", TAG+="uaccess"
 
 facet uses `pactl` for sound, `playerctl` for music and `wtype` for keystrokes, when they are there.
 
+
+## Discord
+
+With [Vesktop](https://github.com/Vencord/Vesktop), the deck mutes, deafens, turns the camera on and hangs up as it is.
+The Vencord plugin in `vencord/` tells it the rest: the channel, who speaks, who is muted, who calls, and mentions. Then
+Mic mutes you where the others see it; hold it to mute every program.
+
+Vencord builds its plugins in, so build it with this one:
+
+```sh
+nix build github:0mega24/facet#vencord -o ~/.local/share/facet-vencord
+```
+
+In Vesktop: Settings, Vesktop Settings, Developer Options, "Vencord Location", choose that folder, restart. In a Nix config:
+
+```nix
+(pkgs.vesktop.override {
+  withSystemVencord = true;
+  vencord = pkgs.callPackage "${inputs.facet}/nix/vencord.nix" { };
+})
+```
+
+Without Nix, copy `vencord/` to `src/userplugins/facet` of a Vencord checkout and run `pnpm build`.
+
+The plugin only reads. The names go to a file in `$XDG_RUNTIME_DIR` that only you can open, and the deck shows none of
+them on a locked screen.
+
 ## Your own pages
 
 `~/.config/facet/config.toml`:
@@ -193,4 +220,4 @@ column.
 [protocol](https://docs.elgato.com/streamdeck/hid/general). `make test deck` does it in a VM where the kernel shows the
 fake deck as a USB device.
 
-MIT. The fonts have their own licenses in [internal/draw/fonts](internal/draw/fonts).
+MIT, and GPL-3.0-or-later for the Vencord plugin in `vencord/`. The fonts have their own licenses in [internal/draw/fonts](internal/draw/fonts).
