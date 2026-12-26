@@ -10,7 +10,8 @@ import (
 	"golang.org/x/image/font/opentype"
 )
 
-// The fonts and where they come from: lucide-static 1.96.0, simple-icons-font 16.41.0, geist-font 1.9.2.
+// The fonts and where they come from: lucide-static 1.96.0, simple-icons-font 16.41.0, geist-font 1.9.2,
+// 0xProto 2.502.
 var (
 	//go:embed fonts/lucide.ttf
 	lucideFont []byte
@@ -24,6 +25,8 @@ var (
 	mediumFont []byte
 	//go:embed fonts/Geist-SemiBold.ttf
 	boldFont []byte
+	//go:embed fonts/0xProto-Bold.otf
+	clockFont []byte
 )
 
 // typeface is one font at the sizes that were asked for.
