@@ -191,6 +191,18 @@ func TestVesktop(t *testing.T) {
 	if got := <-heard; got != "run-shortcut toggleCamera" {
 		t.Errorf("Vesktop hears %q", got)
 	}
+
+	// The plugin tells of a call. It is gone with the call, and with the process that wrote it.
+	call := filepath.Join(dir, "facet-discord.json")
+	write(t, call, fmt.Sprintf(`{"pid": %d, "channel": "General", "muted": true}`, os.Getpid()))
+	s.want("channel", "General")
+	s.want("muted", true)
+	write(t, call, fmt.Sprintf(`{"pid": %d, "mentions": 2}`, os.Getpid()))
+	s.want("channel", nil)
+	s.want("mentions", 2.0)
+	write(t, call, `{"pid": 4194305, "channel": "General", "mentions": 3}`)
+	s.want("mentions", nil)
+	s.want("channel", nil)
 }
 
 func TestFile(t *testing.T) {
@@ -243,7 +255,7 @@ func TestOBS(t *testing.T) {
 				streaming = !streaming
 				data = map[string]any{"outputActive": streaming}
 			case "GetSceneList":
-				data = map[string]any{"currentProgramSceneName": scene, "scenes": []any{}}
+				data = map[string]any{"currentProgramSceneName": scene, "scenes": []any{map[string]any{"sceneName": "Full Game"}, map[string]any{"sceneName": "Desk"}}}
 			case "SetCurrentProgramScene":
 				scene = in.D.RequestData.SceneName
 			case "GetStats":
@@ -273,4 +285,5 @@ func TestOBS(t *testing.T) {
 		t.Error(err)
 	}
 	s.want("scene", "Full Game")
+	s.want("scenes", []any{map[string]any{"name": "Desk", "shown": false}, map[string]any{"name": "Full Game", "shown": true}})
 }

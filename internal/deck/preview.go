@@ -12,8 +12,10 @@ import (
 // Pretend shows these values and no others.
 func (a *App) Pretend(values map[string]map[string]any) {
 	for name, v := range values {
-		if since, ok := v["listener_since"].(float64); ok && since < 0 { // seconds ago
-			v["listener_since"] = float64(time.Now().Unix()) + since
+		for _, key := range []string{"listener_since", "since"} {
+			if since, ok := v[key].(float64); ok && since < 0 { // seconds ago
+				v[key] = float64(time.Now().Unix()) + since
+			}
 		}
 		a.store.update(name, v)
 	}

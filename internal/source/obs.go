@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -87,8 +88,12 @@ func obsValues(client *goobs.Client) (map[string]any, error) {
 	if stream.OutputTotalFrames > 0 {
 		lost = 100 * stream.OutputSkippedFrames / stream.OutputTotalFrames
 	}
+	all := []any{}
+	for _, one := range slices.Backward(scene.Scenes) { // OBS gives the last one first
+		all = append(all, map[string]any{"name": one.SceneName, "shown": one.SceneName == scene.CurrentProgramSceneName})
+	}
 	return map[string]any{
-		"streaming": stream.OutputActive, "stream_for": stream.OutputDuration / 1000, "lost": lost,
+		"scenes": all, "streaming": stream.OutputActive, "stream_for": stream.OutputDuration / 1000, "lost": lost,
 		"recording": record.OutputActive, "record_for": record.OutputDuration / 1000,
 		"scene": scene.CurrentProgramSceneName, "replay": replay, "encoder": stats.CpuUsage,
 	}, nil

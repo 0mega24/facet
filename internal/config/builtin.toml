@@ -55,19 +55,20 @@ rows = [["app-fader:4"], ["app-fader:4"], ["", "", "", "per-app"]]
 title = "Talk"
 icon = "brand/discord"
 about = "Opens Talk"
-rows = [["call", "call-time"], ["deafen", "camera", "", "hang-up"]]
+rows = [["call", "call-time", "person:2"], ["deafen", "camera", "sharing", "hang-up"]]
 
 [pages.games]
 title = "Games"
 icon = "gamepad-2"
-about = "Opens Games"
+hold = "run case {games.recent.0.kind} in steam) xdg-open steam://rungameid/{games.recent.0.id} ;; *) prismlauncher --launch {games.recent.0.id} ;; esac"
+about = "Opens Games. Hold: starts the last one"
 rows = [["game:3"], ["prism", "prism-size", "steam", "steam-size"], ["pack-update", "pack-version", "pack-minecraft"]]
 
 [pages.stream]
 title = "Stream"
 icon = "radio"
 about = "Opens Stream"
-rows = [["live", "record", "clip"], [], ["lost", "encoder"]]
+rows = [["live", "record", "clip"], ["scene:4"], ["lost", "encoder"]]
 
 [pages.system]
 title = "System"
@@ -96,7 +97,12 @@ label = "Mic"
 press = "send audio mic-mute"
 needs = "audio.mic"
 about = "Mutes your mic"
-states = [{ when = "audio.mic_muted", icon = "mic-off", label = "Muted", look = "red" }]
+# In a call that Discord tells of (vencord/), the others see that you are muted.
+states = [
+  { when = "audio.mic_muted", icon = "mic-off", label = "Muted", look = "red" },
+  { when = "vesktop.muted", icon = "mic-off", label = "Muted", look = "red", press = "send vesktop toggleMute", hold = "send audio mic-mute" },
+  { when = "vesktop.channel", press = "send vesktop toggleMute", hold = "send audio mic-mute", about = "Mutes you in the call. Hold: for every program" },
+]
 
 [keys.locked]
 icon = "lock"
@@ -204,13 +210,23 @@ about = "The upper key makes this app louder, the lower one quieter"
 type = "readout"
 value = "{audio.listener}"
 label = "hears you"
-states = [{ when = "!audio.listener", value = "No call", label = "mic is free" }]
+states = [
+  { when = "vesktop.channel", value = "{vesktop.count}", label = "in {vesktop.channel}" },
+  { when = "!audio.listener", value = "No call", label = "mic is free" },
+]
 
 [keys.call-time]
 type = "readout"
 value = "{audio.listener_since|since}"
 label = "in call"
-states = [{ when = "!audio.listener", value = "-" }]
+states = [{ when = "vesktop.since", value = "{vesktop.since|since}" }, { when = "!audio.listener", value = "-" }]
+
+[keys.person]
+type = "readout"
+from = "vesktop.people"
+icon = "user"
+label = "{item.name}"
+states = [{ when = "item.muted", icon = "mic-off" }, { when = "item.speaking", look = "on" }]
 
 [keys.deafen]
 icon = "headphones"
@@ -218,14 +234,33 @@ label = "Deafen"
 press = "send audio deafen vesktop"
 needs = "vesktop.running"
 about = "Mutes you and the call"
-states = [{ when = "audio.deafened", icon = "headphone-off", label = "Deafened", look = "red" }]
+states = [
+  { when = "audio.deafened", icon = "headphone-off", label = "Deafened", look = "red" },
+  { when = "vesktop.deafened", icon = "headphone-off", label = "Deafened", look = "red", press = "send vesktop toggleDeafen" },
+  { when = "vesktop.channel", press = "send vesktop toggleDeafen" },
+]
 
 [keys.camera]
 icon = "video"
 label = "Camera"
 press = "send vesktop toggleCamera"
+on = "vesktop.camera"
 needs = "vesktop.running"
 about = "Camera on or off"
+
+[keys.sharing]
+type = "readout"
+icon = "screen-share"
+label = "Sharing"
+needs = "vesktop.sharing"
+
+[keys.caller]
+icon = "phone-incoming"
+label = "{vesktop.caller}"
+look = "yellow"
+press = "app vesktop vesktop"
+guest = "vesktop.caller"
+about = "Somebody calls: goes to Discord"
 
 [keys.hang-up]
 icon = "phone-off"
@@ -315,6 +350,14 @@ label = "Clip"
 press = "send obs clip"
 needs = "obs.replay"
 about = "Saves the last moments"
+
+[keys.scene]
+from = "obs.scenes"
+icon = "image"
+label = "{item.name}"
+press = "send obs scene {item.name}"
+on = "item.shown"
+about = "Shows this scene"
 
 [keys.lost]
 type = "readout"

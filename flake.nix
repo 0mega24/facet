@@ -17,6 +17,7 @@
     {
       packages = forAllSystems (pkgs: {
         default = pkgs.callPackage ./nix/package.nix { };
+        vencord = pkgs.callPackage ./nix/vencord.nix { };
       });
 
       homeManagerModules.default = import ./nix/hm-module.nix self;
