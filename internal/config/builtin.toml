@@ -110,27 +110,6 @@ type = "readout"
 
 # ---- Clock ----
 
-# One digit on each key, for a clock as wide as the deck.
-[keys.clock-1]
-look = "big"
-value = "{clock.digits.0}"
-
-[keys.clock-2]
-look = "big"
-value = "{clock.digits.1}"
-
-[keys.clock-colon]
-look = "big"
-value = ":"
-
-[keys.clock-3]
-look = "big"
-value = "{clock.digits.2}"
-
-[keys.clock-4]
-look = "big"
-value = "{clock.digits.3}"
-
 [keys.hour]
 type = "readout"
 look = "big"

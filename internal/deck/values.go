@@ -60,13 +60,8 @@ func find(in any, path string) any {
 
 // tellTime sets the values of the clock.
 func (s store) tellTime(now time.Time) {
-	digits := []any{}
-	for _, digit := range now.Format("1504") {
-		digits = append(digits, string(digit))
-	}
 	s["clock"] = map[string]any{
-		"digits": digits,
-		"time":   now.Format("15:04"), "hour": now.Format("15"), "minute": now.Format("04"),
+		"time": now.Format("15:04"), "hour": now.Format("15"), "minute": now.Format("04"),
 		"day": now.Format("Monday"), "date": now.Format("2 Jan"),
 	}
 }
