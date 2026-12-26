@@ -59,6 +59,7 @@ type Desktop struct {
 type Deck struct {
 	Brightness int      `toml:"brightness"`
 	Left       []string `toml:"left"`   // the column that never moves
+	Saver      string   `toml:"saver"`  // the page of a locked deck that nobody touches
 	Side       string   `toml:"side"`   // XL: the page at the right
 	Bottom     []string `toml:"bottom"` // XL: the last row
 	Dials      []Dial   `toml:"dials"`  // Stream Deck +
@@ -80,6 +81,7 @@ type Page struct {
 	Hold       string     `toml:"hold"`  // the action of holding the key that opens it
 	Badge      string     `toml:"badge"` // a value on that key
 	Rows       [][]string `toml:"rows"`
+	Picture    string     `toml:"picture"`    // the path of a picture behind the whole page
 	Left       []string   `toml:"left"`       // instead of the left column of the deck
 	Follow     []string   `toml:"follow"`     // apps that open it
 	When       string     `toml:"when"`       // and what must be true as well
@@ -251,6 +253,9 @@ func (c *Config) add(f file, dir string, from map[string]file) error {
 	if next.Deck.Left != nil {
 		d.Left = next.Deck.Left
 	}
+	if next.Deck.Saver != "" {
+		d.Saver = next.Deck.Saver
+	}
 	if next.Deck.Side != "" {
 		d.Side = next.Deck.Side
 	}
@@ -339,7 +344,7 @@ func (c *Config) link(from map[string]file) error {
 		}
 		faders(p.Cells)
 		left := p.Left
-		if left == nil {
+		if left == nil && p.Picture == "" {
 			left = c.Deck.Left
 		}
 		for _, entry := range left {
@@ -354,6 +359,9 @@ func (c *Config) link(from map[string]file) error {
 		if c.Pages[need] == nil {
 			return root.at("", "", "there is no page %q", need)
 		}
+	}
+	if s := c.Deck.Saver; s != "" && (c.Pages[s] == nil || c.Pages[s].Picture == "") {
+		return root.at("deck", "saver", "there is no page %q with a picture", s)
 	}
 	if s := c.Deck.Side; s != "" && c.Pages[s] == nil {
 		return root.at("deck", "side", "there is no page %q", s)

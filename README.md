@@ -165,6 +165,21 @@ rows = [["undo", "redo"], ["brush", "eraser"]]
 
 A page that you open by hand stays until you press Home.
 
+### The wallpaper on the deck
+
+```toml
+[deck]
+saver = "backdrop"
+
+[pages.backdrop]
+title = "Backdrop"
+icon = "wallpaper"
+picture = "~/Pictures/wallpaper.jpg"   # JPEG, PNG or WebP; or a value, such as "{shell.wallpaper}"
+```
+
+`@backdrop` turns the whole deck into a window on the picture. Any key brings the keys back. As the `saver`, the page
+takes over a locked deck after 10 seconds, and the picture drifts slowly; a press shows the page `locked` again.
+
 ## Sources
 
 ```toml

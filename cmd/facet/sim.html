@@ -24,7 +24,7 @@
     b.onkeyup = (e) => { if (e.key === " " || e.key === "Enter") set(false) }
   }
   fetch("/model").then((r) => r.json()).then((m) => {
-    const gap = Math.floor(m.Key / 4), step = m.Key + gap
+    const gap = m.Gap, step = m.Key + gap
     let w = m.Cols * step + gap, h = m.Rows * step + gap, left = gap
     if (m.StripH) { h += m.StripH + gap; left += (m.StripW + 2 * gap - w) / 2; w = m.StripW + 2 * gap }
     for (let i = 0; i < m.Cols * m.Rows; i++) {
