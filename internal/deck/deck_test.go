@@ -59,6 +59,7 @@ rows = [["agent:3"]]
 [pages.wall]
 title = "Wall"
 picture = "{desk.wallpaper}"
+rows = [[], [], ["clock-colon"]]
 [pages.levels]
 title = "Levels"
 icon = "volume-2"
@@ -407,7 +408,8 @@ func TestWallpaper(t *testing.T) {
 	b.key(0, left) // also in the left column
 	b.key(7, middle)
 	b.key(14, right)
-	b.tap(14)
+	b.key(11, left) // behind the clock too
+	b.tap(11)
 	b.page("home")
 	b.hears("")
 }

@@ -174,10 +174,12 @@ saver = "backdrop"
 [pages.backdrop]
 title = "Backdrop"
 icon = "wallpaper"
+left = ["", "clock-1", ""]
+rows = [[], ["clock-2", "clock-colon", "clock-3", "clock-4"]]
 picture = "~/Pictures/wallpaper.jpg"   # JPEG, PNG or WebP; or a value, such as "{shell.wallpaper}"
 ```
 
-`@backdrop` turns the whole deck into a window on the picture. Any key brings the keys back. As the `saver`, the page
+`@backdrop` turns the whole deck into a window on the picture, with a clock across it; leave out `left` and `rows` for the picture alone. Any key brings the keys back. As the `saver`, the page
 takes over a locked deck after 10 seconds, and the picture drifts slowly; a press shows the page `locked` again.
 
 ## Sources

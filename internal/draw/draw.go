@@ -78,7 +78,7 @@ type Tile struct {
 	Behind  Slice
 }
 
-// Slice is what an empty key shows of a picture that runs behind all keys.
+// Slice is what an empty key or a readout shows of a picture that runs behind all keys.
 type Slice struct {
 	Path string
 	W, H int // the picture is cut and scaled to this; 0 is no picture
@@ -138,10 +138,17 @@ func (p *Painter) Tile(t *Tile, c *Palette) *image.RGBA {
 	k := canvas{p, image.NewRGBA(image.Rect(0, 0, p.size, p.size))}
 	if t.Behind.W > 0 {
 		k.slice(t.Behind, c)
-		return k.out
+		if t.Look == Empty {
+			return k.out
+		}
+	} else {
+		draw.Draw(k.out, k.out.Bounds(), image.Black, image.Point{}, draw.Src)
 	}
-	draw.Draw(k.out, k.out.Bounds(), image.Black, image.Point{}, draw.Src)
 	ink, quiet := c.Ink, c.Muted
+	if t.Behind.W > 0 { // readable on any picture, in the light theme too
+		ink = color.RGBA{0xff, 0xff, 0xff, 0xff}
+		quiet = ink
+	}
 	look := t.Look
 	if t.Shape != Plain {
 		look = Readout
@@ -221,7 +228,17 @@ func (k canvas) words(t *Tile, ink, quiet color.RGBA) {
 	}
 	switch {
 	case t.Big:
-		k.text(t.Value, k.bold, 46, 36, 52, 68, ink)
+		size, base := 46.0, 52.0
+		if len(t.Value) == 1 {
+			size, base = 84, 66
+		}
+		if t.Behind.W > 0 {
+			for i := range 12 { // an edge in the dark, for a bright picture
+				y, x := math.Sincos(float64(i) * math.Pi / 6)
+				k.text(t.Value, k.bold, size, 36+2*x, base+2*y, 68, color.RGBA{A: 0x50})
+			}
+		}
+		k.text(t.Value, k.bold, size, 36, base, 68, ink)
 	case t.Icon != "" && t.Label == "" && t.Value == "":
 		k.icon(t.Icon, 38, 36, 36+down, ink)
 	case t.Icon != "":

@@ -69,11 +69,14 @@ func (a *App) down(i int, now time.Time) {
 	if i >= len(a.places) || a.teach.lit && a.teach.key != i {
 		return
 	}
-	if a.places[i].Key == nil {
+	if on := &a.places[i]; on.Key == nil || on.readout() {
 		if a.cfg.Pages[a.current()].Picture != "" && !a.locked() {
 			a.show(config.Home, false)
+			return
 		}
-		return
+		if on.Key == nil {
+			return
+		}
 	}
 	p := &press{place: a.places[i], since: now, last: now}
 	a.pressed[i] = p

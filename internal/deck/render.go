@@ -145,6 +145,7 @@ func (a *App) tile(index int, p *place, now time.Time) draw.Tile {
 	}[p.look.Look]
 	if p.readout() {
 		t.Look = draw.Readout
+		t.Behind = a.behind(index, now)
 	}
 	if p.gray {
 		t.Look = draw.Gray
@@ -204,7 +205,7 @@ func (a *App) tile(index int, p *place, now time.Time) draw.Tile {
 	return t
 }
 
-// behind is the part of the page's picture that an empty key shows. The saver drifts over a
+// behind is the part of the page's picture that an empty key or a readout shows. The saver drifts over a
 // larger one.
 func (a *App) behind(index int, now time.Time) draw.Slice {
 	page, m := a.cfg.Pages[a.current()], &a.dev.Model
