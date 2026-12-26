@@ -33,7 +33,8 @@ type press struct {
 }
 
 func (a *App) event(e hid.Event, now time.Time) {
-	if a.asleep(now) {
+	a.touched = now
+	if a.asleep(now) || a.saving {
 		if e.Kind != hid.Key || e.Down {
 			a.lit = now.Add(wakeTime)
 		}
@@ -65,8 +66,17 @@ func (a *App) event(e hid.Event, now time.Time) {
 }
 
 func (a *App) down(i int, now time.Time) {
-	if i >= len(a.places) || a.places[i].Key == nil || a.teach.lit && a.teach.key != i {
+	if i >= len(a.places) || a.teach.lit && a.teach.key != i {
 		return
+	}
+	if on := &a.places[i]; on.Key == nil || on.readout() {
+		if a.cfg.Pages[a.current()].Picture != "" && !a.locked() {
+			a.show(config.Home, false)
+			return
+		}
+		if on.Key == nil {
+			return
+		}
 	}
 	p := &press{place: a.places[i], since: now, last: now}
 	a.pressed[i] = p
@@ -131,8 +141,10 @@ func (a *App) act(i int, p *press, action string, held bool) {
 func (a *App) advance(now time.Time) time.Duration {
 	next := time.Second
 	soon := func(d time.Duration) { next = min(next, max(d, time.Millisecond)) }
-	if wait := a.follow(now); wait > 0 {
-		soon(wait)
+	for _, wait := range []time.Duration{a.follow(now), a.rest(now)} {
+		if wait > 0 {
+			soon(wait)
+		}
 	}
 	if now.Sub(a.fadeStart) < fadeTime {
 		soon(frame)

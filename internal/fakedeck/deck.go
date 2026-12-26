@@ -234,7 +234,7 @@ func (d *Deck) KeyPicture(key int) *image.RGBA {
 func (d *Deck) Picture() *image.RGBA {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	m, gap := d.Model, d.Model.Key/4
+	m, gap := d.Model, d.Model.Gap
 	w, h := m.Cols*(m.Key+gap)+gap, m.Rows*(m.Key+gap)+gap
 	left := gap
 	if m.StripH > 0 {

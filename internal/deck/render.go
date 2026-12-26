@@ -9,6 +9,7 @@ import (
 
 	"github.com/0mega24/facet/internal/config"
 	"github.com/0mega24/facet/internal/draw"
+	"github.com/0mega24/facet/internal/source"
 )
 
 // place is one key of the device, with what stands on it now.
@@ -61,7 +62,7 @@ func (a *App) lay() []place {
 			y++
 		}
 	}
-	if m.Cols > left+config.PageCols && !a.locked() {
+	if m.Cols > left+config.PageCols && !a.locked() && page.Picture == "" {
 		if side := a.cfg.Pages[a.cfg.Deck.Side]; side != nil {
 			for y, row := range side.Cells {
 				for x, c := range row {
@@ -130,7 +131,7 @@ func (a *App) fill(c config.Cell) place {
 
 func (a *App) tile(index int, p *place, now time.Time) draw.Tile {
 	if p.Key == nil {
-		return draw.Tile{}
+		return draw.Tile{Behind: a.behind(index, now)}
 	}
 	v := scope{store: a.store, item: p.item}
 	say := func(text string) string { return config.Fill(text, v, nil) }
@@ -144,6 +145,7 @@ func (a *App) tile(index int, p *place, now time.Time) draw.Tile {
 	}[p.look.Look]
 	if p.readout() {
 		t.Look = draw.Readout
+		t.Behind = a.behind(index, now)
 	}
 	if p.gray {
 		t.Look = draw.Gray
@@ -201,6 +203,31 @@ func (a *App) tile(index int, p *place, now time.Time) draw.Tile {
 		t.Edge = draw.Lit
 	}
 	return t
+}
+
+// behind is the part of the page's picture that an empty key or a readout shows. The saver drifts over a
+// larger one.
+func (a *App) behind(index int, now time.Time) draw.Slice {
+	page, m := a.cfg.Pages[a.current()], &a.dev.Model
+	if page.Picture == "" {
+		return draw.Slice{}
+	}
+	step := m.Key + m.Gap
+	s := draw.Slice{
+		Path: source.Expand(config.Fill(page.Picture, a.store, nil)),
+		W:    m.Cols*step - m.Gap, H: m.Rows*step - m.Gap,
+		X: index % m.Cols * step, Y: index / m.Cols * step,
+	}
+	if a.saving {
+		at := now.Sub(a.touched).Seconds()
+		drift := func(room int, period float64) int {
+			return int(math.Round(float64(room) / 2 * (1 + math.Sin(2*math.Pi*at/period))))
+		}
+		w, h := s.W/4, s.H/4
+		s.W, s.H = s.W+w, s.H+h
+		s.X, s.Y = s.X+drift(w, 97), s.Y+drift(h, 61)
+	}
+	return s
 }
 
 func percent(v float64) string { return fmt.Sprintf("%.0f%%", v) }

@@ -27,6 +27,7 @@ const (
 	doneTime   = time.Second
 	wakeTime   = 10 * time.Second
 	frame      = 25 * time.Millisecond
+	driftRate  = 250 * time.Millisecond
 )
 
 // App is the running program.
@@ -62,6 +63,9 @@ type App struct {
 	appSince time.Time
 	appDone  bool
 	lit      time.Time // until then a sleeping deck stays on
+
+	touched time.Time // the page locked stays for wakeTime after it
+	saving  bool      // the saver is in its place
 
 	from, to  draw.Palette
 	fadeStart time.Time
@@ -110,7 +114,7 @@ func New(ctx context.Context, path string, open func() (*hid.Deck, error)) (*App
 	a := &App{
 		path: path, open: open, set: source.NewSet(ctx),
 		requests: make(chan request), results: make(chan result, 16),
-		store: store{}, page: config.Home, light: -1,
+		store: store{}, page: config.Home, light: -1, touched: time.Now(),
 		pressed: map[int]*press{}, edges: map[int]edge{}, levels: map[string]level{}, history: map[string][]uint8{},
 	}
 	a.stamp = stamp(path)
@@ -325,8 +329,27 @@ func (a *App) asleep(now time.Time) bool {
 	return a.desktop("awake") == false && now.After(a.lit)
 }
 
+// rest puts the saver on a locked deck that nobody touches. It says when it wants to look again, or 0.
+func (a *App) rest(now time.Time) time.Duration {
+	if a.cfg.Deck.Saver == "" || !a.locked() || a.asleep(now) || len(a.pressed) > 0 {
+		a.touched = now
+	}
+	wait := wakeTime - now.Sub(a.touched)
+	a.saving = wait <= 0
+	switch {
+	case a.saving:
+		return driftRate
+	case a.touched.Equal(now):
+		return 0
+	}
+	return wait
+}
+
 func (a *App) current() string {
-	if a.locked() {
+	switch {
+	case a.locked() && a.saving:
+		return a.cfg.Deck.Saver
+	case a.locked():
 		return config.Locked
 	}
 	return a.page

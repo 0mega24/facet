@@ -4,7 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"image"
 	"image/color"
+	"image/png"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -29,6 +32,7 @@ from = "desk.colors"
 
 [deck]
 left = ["home", "mic", "inbox"]
+saver = "wall"
 
 [sources.desk]
 run = "cat values & exec cat >> said"
@@ -52,6 +56,10 @@ rows = [["@tools", "@levels"], ["tap-hold", "fails"]]
 title = "Tools"
 icon = "wrench"
 rows = [["agent:3"]]
+[pages.wall]
+title = "Wall"
+picture = "{desk.wallpaper}"
+rows = [[], [], ["clock-colon"]]
 [pages.levels]
 title = "Levels"
 icon = "volume-2"
@@ -359,6 +367,76 @@ func TestLock(t *testing.T) {
 	b.tell(`this is no JSON`) // the desk fails
 	time.Sleep(100 * time.Millisecond)
 	b.page("locked")
+}
+
+// wall writes a picture that is red at the left, green in the middle and blue at the right.
+func (b *bench) wall(name string, w, h int, encode func(io.Writer, image.Image) error) string {
+	b.Helper()
+	img := image.NewRGBA(image.Rect(0, 0, w, h))
+	for i := range w * h {
+		img.SetRGBA(i%w, i/w, []color.RGBA{{200, 0, 0, 255}, {0, 200, 0, 255}, {0, 0, 200, 255}}[i%w*3/w])
+	}
+	path := filepath.Join(b.dir, name)
+	f, err := os.Create(path)
+	if err == nil {
+		err = errors.Join(encode(f, img), f.Close())
+	}
+	if err != nil {
+		b.Fatal(err)
+	}
+	return path
+}
+
+func TestWallpaper(t *testing.T) {
+	t.Parallel()
+	b := start(t, "mk2", awake)
+	b.page("home")
+	open := func() {
+		t.Helper()
+		if _, err := deck.Ask(b.socket(), &deck.Request{Do: "page", Args: []string{"wall"}}); err != nil {
+			t.Fatal(err)
+		}
+		b.page("wall")
+	}
+	open()
+	b.key(7, accent) // there is no wallpaper to read
+	b.tell(fmt.Sprintf(`{"wallpaper": %q}`, b.wall("wide.png", 1800, 300, png.Encode)))
+	left, middle, right := color.RGBA{200, 0, 0, 255}, color.RGBA{0, 200, 0, 255}, color.RGBA{0, 0, 200, 255}
+	b.key(7, middle)
+	b.key(0, middle) // the picture is wide, so its sides are cut
+	b.tell(fmt.Sprintf(`{"wallpaper": %q}`, b.wall("fits.png", 504, 288, png.Encode)))
+	b.key(0, left) // also in the left column
+	b.key(7, middle)
+	b.key(14, right)
+	b.key(11, left) // behind the clock too
+	b.tap(11)
+	b.page("home")
+	b.hears("")
+}
+
+func TestSaver(t *testing.T) {
+	t.Parallel()
+	b := start(t, "mk2", awake)
+	b.tell(fmt.Sprintf(`{"wallpaper": %q}`, b.wall("fits.png", 504, 288, png.Encode)))
+	b.page("home")
+	b.tell(`{"locked": true}`)
+	b.page("locked")
+	time.Sleep(9 * time.Second) // the clock stays for 10
+	b.page("locked")
+	b.page("wall")
+	b.key(7, color.RGBA{0, 200, 0, 255})
+	moved := b.deck().State().Pictures
+	b.until("the picture drifts", func() error {
+		if b.deck().State().Pictures == moved {
+			return errors.New("nothing was sent")
+		}
+		return nil
+	})
+	b.tap(6)
+	b.page("locked")
+	b.hears("") // it only woke
+	b.tell(`{"locked": false}`)
+	b.page("home")
 }
 
 func TestSleep(t *testing.T) {

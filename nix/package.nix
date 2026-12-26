@@ -20,7 +20,7 @@ buildGoLatestModule {
       ../examples
     ];
   };
-  vendorHash = "sha256-pU1GSgNl+FKqT4jFqvFyChmXWFotELToHHbT3IM9XpI=";
+  vendorHash = "sha256-BSUGlF/6FB3CvjZfQliZ9b7HMmqQ7srOQpikGd75w8Q=";
   env.CGO_ENABLED = 0;
   ldflags = [
     "-s"

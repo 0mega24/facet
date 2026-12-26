@@ -16,6 +16,7 @@ import (
 	"golang.org/x/image/font"
 	"golang.org/x/image/math/fixed"
 	"golang.org/x/image/vector"
+	_ "golang.org/x/image/webp" // wallpapers
 )
 
 // Look is how a key is painted.
@@ -74,6 +75,14 @@ type Tile struct {
 	First   bool
 	Last    bool
 	Graph   [Samples]uint8
+	Behind  Slice
+}
+
+// Slice is what an empty key or a readout shows of a picture that runs behind all keys.
+type Slice struct {
+	Path string
+	W, H int // the picture is cut and scaled to this; 0 is no picture
+	X, Y int // where the key is on it
 }
 
 // Painter draws tiles of one size.
@@ -86,6 +95,8 @@ type Painter struct {
 	lucideAt     map[string]rune
 	brandAt      map[string]rune
 	pictures     map[string]image.Image
+	behind       Slice       // X and Y are 0
+	wall         *image.RGBA // of behind; nil when it cannot be read
 }
 
 // NewPainter loads the fonts.
@@ -125,8 +136,19 @@ func isFile(name string) bool { return strings.HasPrefix(name, "/") }
 // Tile draws one key.
 func (p *Painter) Tile(t *Tile, c *Palette) *image.RGBA {
 	k := canvas{p, image.NewRGBA(image.Rect(0, 0, p.size, p.size))}
-	draw.Draw(k.out, k.out.Bounds(), image.Black, image.Point{}, draw.Src)
+	if t.Behind.W > 0 {
+		k.slice(t.Behind, c)
+		if t.Look == Empty {
+			return k.out
+		}
+	} else {
+		draw.Draw(k.out, k.out.Bounds(), image.Black, image.Point{}, draw.Src)
+	}
 	ink, quiet := c.Ink, c.Muted
+	if t.Behind.W > 0 { // readable on any picture, in the light theme too
+		ink = color.RGBA{0xff, 0xff, 0xff, 0xff}
+		quiet = ink
+	}
 	look := t.Look
 	if t.Shape != Plain {
 		look = Readout
@@ -206,7 +228,17 @@ func (k canvas) words(t *Tile, ink, quiet color.RGBA) {
 	}
 	switch {
 	case t.Big:
-		k.text(t.Value, k.bold, 46, 36, 52, 68, ink)
+		size, base := 46.0, 52.0
+		if len(t.Value) == 1 {
+			size, base = 84, 66
+		}
+		if t.Behind.W > 0 {
+			for i := range 12 { // an edge in the dark, for a bright picture
+				y, x := math.Sincos(float64(i) * math.Pi / 6)
+				k.text(t.Value, k.bold, size, 36+2*x, base+2*y, 68, color.RGBA{A: 0x50})
+			}
+		}
+		k.text(t.Value, k.bold, size, 36, base, 68, ink)
 	case t.Icon != "" && t.Label == "" && t.Value == "":
 		k.icon(t.Icon, 38, 36, 36+down, ink)
 	case t.Icon != "":
@@ -317,6 +349,18 @@ func (p *Painter) load(path string) (image.Image, error) {
 	if img := p.pictures[path]; img != nil {
 		return img, nil
 	}
+	img, err := decode(path)
+	if err != nil {
+		return nil, err
+	}
+	if len(p.pictures) >= 64 {
+		clear(p.pictures)
+	}
+	p.pictures[path] = img
+	return img, nil
+}
+
+func decode(path string) (image.Image, error) {
 	f, err := os.Open(path)
 	if err != nil {
 		return nil, err
@@ -326,11 +370,30 @@ func (p *Painter) load(path string) (image.Image, error) {
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", path, err)
 	}
-	if len(p.pictures) >= 64 {
-		clear(p.pictures)
-	}
-	p.pictures[path] = img
 	return img, nil
+}
+
+// slice fills the key with its part of the picture, or with the accent when there is none to read, such as a video.
+func (k canvas) slice(s Slice, c *Palette) {
+	at := image.Pt(s.X, s.Y)
+	s.X, s.Y = 0, 0
+	if s != k.behind {
+		k.behind, k.wall = s, nil
+		if from, err := decode(s.Path); err == nil { // a wallpaper is large: only the small one stays
+			b := from.Bounds()
+			scale := min(float64(b.Dx())/float64(s.W), float64(b.Dy())/float64(s.H))
+			w, h := int(float64(s.W)*scale), int(float64(s.H)*scale)
+			cut := image.Rect(0, 0, w, h).Add(b.Min).Add(image.Pt((b.Dx()-w)/2, (b.Dy()-h)/2))
+			k.wall = image.NewRGBA(image.Rect(0, 0, s.W, s.H))
+			draw.Draw(k.wall, k.wall.Bounds(), image.Black, image.Point{}, draw.Src)
+			xdraw.CatmullRom.Scale(k.wall, k.wall.Bounds(), from, cut, draw.Over, nil)
+		}
+	}
+	if k.wall == nil {
+		draw.Draw(k.out, k.out.Bounds(), image.NewUniform(c.Accent), image.Point{}, draw.Src)
+		return
+	}
+	draw.Draw(k.out, k.out.Bounds(), k.wall, at, draw.Src)
 }
 
 // icon draws an icon around a center.

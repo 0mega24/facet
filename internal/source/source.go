@@ -160,7 +160,7 @@ func open(def *config.Source) (Func, error) {
 	case def.Run != "":
 		return program(def.Run, def.Dir), nil
 	case def.File != "":
-		return watchFile(expand(def.File)), nil
+		return watchFile(Expand(def.File)), nil
 	}
 	options := options(def.Options)
 	switch def.Builtin {
@@ -187,9 +187,9 @@ type options map[string]any
 // path is an option that is a path, or its usual place.
 func (o options) path(name, usual string) string {
 	if text, ok := o[name].(string); ok {
-		return expand(text)
+		return Expand(text)
 	}
-	return expand(usual)
+	return Expand(usual)
 }
 
 func (o options) list(name string) (all []string) {
@@ -202,7 +202,8 @@ func (o options) list(name string) (all []string) {
 	return all
 }
 
-func expand(path string) string {
+// Expand puts the home folder and variables in a path.
+func Expand(path string) string {
 	if rest, ok := strings.CutPrefix(path, "~/"); ok {
 		return filepath.Join(os.Getenv("HOME"), rest)
 	}

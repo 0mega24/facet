@@ -53,6 +53,7 @@ func TestLoadFaults(t *testing.T) {
 		"unknown source":  {"[keys.x]\npress = \"send nope up\"\n", `:2: there is no source "nope"`},
 		"condition":       {"[keys.x]\non = \"a b\"\n", `:2: "a b" is no condition`},
 		"unknown builtin": {"[sources.x]\nbuiltin = \"adio\"\n", `:2: there is no built-in source "adio"`},
+		"saver":           {"[deck]\nsaver = \"home\"\n", `:2: there is no page "home" with a picture`},
 		"two sources":     {"[sources.x]\nrun = \"a\"\nfile = \"b\"\n", `:1: a source has one of`},
 	} {
 		t.Run(name, func(t *testing.T) {
