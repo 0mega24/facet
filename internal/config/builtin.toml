@@ -348,8 +348,11 @@ states = [{ when = "obs.recording", label = "{obs.record_for|time}", look = "red
 icon = "rewind"
 label = "Clip"
 press = "send obs clip"
-needs = "obs.replay"
-about = "Saves the last moments"
+hold = "send obs replay"
+on = "obs.replay"
+needs = "obs"
+about = "Saves the last moments. Hold: stops keeping them"
+states = [{ when = "!obs.replay", label = "Keep", press = "send obs replay", hold = "none", about = "Keeps the last moments from now on, for a clip" }]
 
 [keys.scene]
 from = "obs.scenes"

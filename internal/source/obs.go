@@ -16,8 +16,8 @@ import (
 )
 
 // obs talks to the websocket server of OBS (Tools, WebSocket Server Settings). It gives streaming, stream_for,
-// recording, record_for (seconds), replay, scene, lost and encoder (percent). It takes "stream", "record", "clip" and
-// "scene NAME".
+// recording, record_for (seconds), replay, scene, lost and encoder (percent). It takes "stream", "record", "replay" (the
+// replay buffer on or off), "clip" and "scene NAME".
 //
 // Options: config (the file of OBS with the port and the password), address.
 func obs(o options) Func {
@@ -106,6 +106,8 @@ func obsDo(client *goobs.Client, words []string) error {
 		_, err = client.Stream.ToggleStream()
 	case text == "record":
 		_, err = client.Record.ToggleRecord()
+	case text == "replay":
+		_, err = client.Outputs.ToggleReplayBuffer()
 	case text == "clip":
 		_, err = client.Outputs.SaveReplayBuffer()
 	case strings.HasPrefix(text, "scene "):
