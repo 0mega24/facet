@@ -92,6 +92,7 @@ type Painter struct {
 	lucide       *typeface
 	brand        *typeface
 	medium, bold *typeface
+	clock        *typeface // big values
 	lucideAt     map[string]rune
 	brandAt      map[string]rune
 	pictures     map[string]image.Image
@@ -106,7 +107,7 @@ func NewPainter(size int) (*Painter, error) {
 		lucideAt: glyphs(lucideNames), brandAt: glyphs(brandNames), pictures: map[string]image.Image{},
 	}
 	for data, to := range map[*[]byte]**typeface{
-		&lucideFont: &p.lucide, &brandFont: &p.brand, &mediumFont: &p.medium, &boldFont: &p.bold,
+		&lucideFont: &p.lucide, &brandFont: &p.brand, &mediumFont: &p.medium, &boldFont: &p.bold, &clockFont: &p.clock,
 	} {
 		face, err := newTypeface(*data)
 		if err != nil {
@@ -178,6 +179,9 @@ func (p *Painter) Tile(t *Tile, c *Palette) *image.RGBA {
 		ink = mix(color.RGBA{A: 0xff}, c.Muted, .55)
 		quiet = ink
 	}
+	if t.Big && t.Value == ":" { // of a clock
+		ink = c.Accent
+	}
 	switch t.Shape {
 	case Across:
 		k.across(t, c)
@@ -232,13 +236,13 @@ func (k canvas) words(t *Tile, ink, quiet color.RGBA) {
 		if len(t.Value) == 1 {
 			size, base = 84, 66
 		}
-		if t.Behind.W > 0 {
-			for i := range 12 { // an edge in the dark, for a bright picture
-				y, x := math.Sincos(float64(i) * math.Pi / 6)
-				k.text(t.Value, k.bold, size, 36+2*x, base+2*y, 68, color.RGBA{A: 0x50})
-			}
+		if t.Value == ":" {
+			base = 59 // in the middle of its key
 		}
-		k.text(t.Value, k.bold, size, 36, base, 68, ink)
+		if t.Behind.W > 0 {
+			k.shadow(func(k canvas, dark color.RGBA) { k.text(t.Value, k.clock, size, 36, base+2, 68, dark) })
+		}
+		k.text(t.Value, k.clock, size, 36, base, 68, ink)
 	case t.Icon != "" && t.Label == "" && t.Value == "":
 		k.icon(t.Icon, 38, 36, 36+down, ink)
 	case t.Icon != "":
@@ -250,6 +254,14 @@ func (k canvas) words(t *Tile, ink, quiet color.RGBA) {
 		k.text(t.Value, k.bold, 22, 36, 37, 68, ink)
 		k.text(t.Label, k.medium, 12.5, 36, 56, 68, quiet)
 	}
+}
+
+// shadow puts a soft one under what show draws: small and large again is a blur.
+func (k canvas) shadow(show func(canvas, color.RGBA)) {
+	sharp, small := image.NewRGBA(k.out.Bounds()), image.NewRGBA(image.Rect(0, 0, 14, 14))
+	show(canvas{k.Painter, sharp}, color.RGBA{A: 0xa0})
+	xdraw.BiLinear.Scale(small, small.Bounds(), sharp, sharp.Bounds(), draw.Src, nil)
+	xdraw.CatmullRom.Scale(k.out, k.out.Bounds(), small, small.Bounds(), draw.Over, nil)
 }
 
 func (k canvas) across(t *Tile, c *Palette) {
