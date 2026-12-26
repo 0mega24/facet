@@ -179,9 +179,6 @@ func (p *Painter) Tile(t *Tile, c *Palette) *image.RGBA {
 		ink = mix(color.RGBA{A: 0xff}, c.Muted, .55)
 		quiet = ink
 	}
-	if t.Big && t.Value == ":" { // of a clock
-		ink = c.Accent
-	}
 	switch t.Shape {
 	case Across:
 		k.across(t, c)
@@ -232,17 +229,10 @@ func (k canvas) words(t *Tile, ink, quiet color.RGBA) {
 	}
 	switch {
 	case t.Big:
-		size, base := 46.0, 52.0
-		if len(t.Value) == 1 {
-			size, base = 84, 66
-		}
-		if t.Value == ":" {
-			base = 59 // in the middle of its key
-		}
 		if t.Behind.W > 0 {
-			k.shadow(func(k canvas, dark color.RGBA) { k.text(t.Value, k.clock, size, 36, base+2, 68, dark) })
+			k.shadow(func(k canvas, dark color.RGBA) { k.text(t.Value, k.clock, 55, 36, 57, 68, dark) })
 		}
-		k.text(t.Value, k.clock, size, 36, base, 68, ink)
+		k.text(t.Value, k.clock, 55, 36, 55, 68, ink)
 	case t.Icon != "" && t.Label == "" && t.Value == "":
 		k.icon(t.Icon, 38, 36, 36+down, ink)
 	case t.Icon != "":

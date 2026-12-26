@@ -59,7 +59,7 @@ rows = [["agent:3"]]
 [pages.wall]
 title = "Wall"
 picture = "{desk.wallpaper}"
-rows = [[], [], ["clock-colon"]]
+rows = [[], [], ["hour"]]
 [pages.levels]
 title = "Levels"
 icon = "volume-2"
