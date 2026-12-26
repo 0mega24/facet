@@ -3,6 +3,7 @@ package source
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net"
 	"os"
@@ -38,6 +39,9 @@ func obs(o options) Func {
 		if other, ok := o["address"].(string); ok {
 			address = other
 		}
+		if err := listens(ctx, address, commands); err != nil {
+			return err
+		}
 		client, err := goobs.New(address, goobs.WithPassword(server.Password))
 		if err != nil {
 			return err
@@ -59,6 +63,25 @@ func obs(o options) Func {
 			case <-ctx.Done():
 				return nil
 			}
+		}
+	}
+}
+
+// listens waits until OBS runs. That is no fault of the source: those are tried again less and less often.
+func listens(ctx context.Context, address string, commands <-chan Command) error {
+	tick := time.NewTicker(2 * time.Second)
+	defer tick.Stop()
+	for {
+		conn, err := (&net.Dialer{Timeout: time.Second}).DialContext(ctx, "tcp", address)
+		if err == nil {
+			return conn.Close()
+		}
+		select {
+		case <-tick.C:
+		case c := <-commands:
+			c.Done(errors.New("OBS does not run, or its websocket is off"))
+		case <-ctx.Done():
+			return ctx.Err()
 		}
 	}
 }
