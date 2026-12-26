@@ -80,11 +80,19 @@ func (d *Deck) Plug() error {
 
 // serve takes what programs write to the device. Faults stay in State.
 func (d *Deck) serve(f *os.File) {
-	event := make([]byte, 4+uhidData+512)
-	for {
-		if _, err := f.Read(event); err != nil {
-			return
+	// The kernel holds 32 events and drops the rest, where a real deck makes the writer wait. So read ahead of the work.
+	events := make(chan []byte, 4096)
+	go func() {
+		defer close(events)
+		for {
+			event := make([]byte, 4+uhidData+512)
+			if _, err := f.Read(event); err != nil {
+				return
+			}
+			events <- event
 		}
+	}()
+	for event := range events {
 		switch body := event[4:]; binary.NativeEndian.Uint32(event) {
 		case uhidOutput:
 			size := min(binary.NativeEndian.Uint16(body[uhidData:]), uhidData)
