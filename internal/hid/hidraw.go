@@ -11,8 +11,12 @@ import (
 	"unsafe"
 )
 
-// ErrNone means that no deck is plugged in.
-var ErrNone = errors.New("no Stream Deck found")
+// ErrNone means that no deck is plugged in. With ErrTaken there is one, but a program that goes around the kernel, such
+// as deckmaster, has it. The kernel does not always get it back when that program ends.
+var (
+	ErrNone  = errors.New("no Stream Deck found")
+	ErrTaken = errors.New("another program has the Stream Deck: end it, then unplug the deck and plug it in again")
+)
 
 // Open opens the first deck that is plugged in.
 func Open() (*Deck, error) {
@@ -35,6 +39,15 @@ func Open() (*Deck, error) {
 			return nil, fmt.Errorf("open the deck (is there a udev rule for it?): %w", err)
 		}
 		return New(hidraw{f}, &m), nil
+	}
+	// Elgato sells more than decks, so the product counts too.
+	products, _ := filepath.Glob("/sys/bus/usb/devices/*/idProduct")
+	for _, path := range products {
+		product, _ := os.ReadFile(path)
+		vendor, _ := os.ReadFile(filepath.Join(filepath.Dir(path), "idVendor"))
+		if _, ok := identify(fmt.Sprintf("HID_ID=3:%s:%s", strings.TrimSpace(string(vendor)), strings.TrimSpace(string(product)))); ok {
+			return nil, ErrTaken
+		}
 	}
 	return nil, ErrNone
 }

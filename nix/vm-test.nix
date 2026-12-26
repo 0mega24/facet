@@ -148,6 +148,26 @@ pkgs.testers.runNixOSTest {
         user("facet put build --value 62% --label build --for 1m")
         shot("guest")
 
+    with subtest("facet try walks through a page"):
+        user("touch /tmp/answers /tmp/try.out; systemd-run --user --unit try sh -c 'tail -f /tmp/answers | facet try -o /tmp/try.md music > /tmp/try.out'")
+        for n, (key, answer) in enumerate([(HOME, ""), (MIC, ""), (6, "n it stays"), (7, ""), (8, "s"), (9, "q")], 1):
+            # The Enter of a person is the line break, so there is none here.
+            until(f"key {n} is lit", lambda: machine.succeed("cat /tmp/try.out").count("... did it work?") == n - 1 and machine.succeed("cat /tmp/try.out").split("work?")[-1].strip())
+            time.sleep(0.3)
+            if n == 2:
+                shot("try")
+                fake("tap 7")  # not the lit key: nothing happens
+                time.sleep(0.3)
+                assert machine.succeed("cat /tmp/try.out").count("... did it work?") == 1
+            fake(f"tap {key}")
+            until(f"key {n} was pressed", lambda: machine.succeed("cat /tmp/try.out").count("... did it work?") == n)
+            user(f"echo '{answer}' >> /tmp/answers")
+        machine.wait_for_file("/tmp/try.md")
+        report = machine.succeed("cat /tmp/try.md")
+        print(report)
+        assert report.count("- works") == 3 and "- fails: Previous (it stays)" in report, report
+        page("home")
+
     with subtest("a deck that is unplugged comes back"):
         machine.succeed("systemctl stop fakedeck")
         machine.wait_until_fails(f"ls -d {NODE}")
