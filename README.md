@@ -254,7 +254,7 @@ column.
 
 ## Build
 
-`make` lists the targets. `make test` presses keys on a fake deck that checks every report as strictly as the
+`make` lists the targets. `make live` runs your checkout on your real deck until Ctrl+C. `make test` presses keys on a fake deck that checks every report as strictly as the
 [protocol](https://docs.elgato.com/streamdeck/hid/general). `make test deck` does it in a VM where the kernel shows the
 fake deck as a USB device.
 

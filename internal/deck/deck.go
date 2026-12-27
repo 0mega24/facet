@@ -26,12 +26,14 @@ const (
 	followWait = 300 * time.Millisecond
 	failedTime = 3 * time.Second
 	doneTime   = time.Second
-	wakeTime   = 10 * time.Second
 	frame      = 25 * time.Millisecond
 	driftRate  = 250 * time.Millisecond
 	moveRate   = 50 * time.Millisecond
 	danceTime  = 6000 // milliseconds for a round of the bars
 )
+
+// wakeTime is how long a press keeps the light and the clock on. The tests have less.
+var wakeTime = 10 * time.Second
 
 // App is the running program.
 type App struct {

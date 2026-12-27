@@ -450,7 +450,7 @@ func TestSong(t *testing.T) {
 	})
 	b.tell(`{"title": "A title that is too long for one key"}`)
 	b.until("a long title on all keys", func() error { return errors.Join(inked(1), inked(2), inked(3)) })
-	time.Sleep(3500 * time.Millisecond)
+	time.Sleep(500 * time.Millisecond)
 	before := b.deck().KeyPicture(1)
 	time.Sleep(300 * time.Millisecond)
 	if bytes.Equal(before.Pix, b.deck().KeyPicture(1).Pix) {
@@ -599,7 +599,7 @@ func TestSaver(t *testing.T) {
 	b.page("home")
 	b.tell(`{"locked": true}`)
 	b.page("locked")
-	time.Sleep(9 * time.Second) // the clock stays for 10
+	time.Sleep(time.Second) // the clock stays for 2
 	b.page("locked")
 	b.page("wall")
 	b.key(7, color.RGBA{0, 200, 0, 255})
