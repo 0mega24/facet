@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"image"
 	"image/color"
+	"image/draw"
 	"image/png"
 	"io"
 	"os"
@@ -425,7 +426,26 @@ func TestTheme(t *testing.T) {
 	b.page("home")
 	b.key(5, raised) // there is no picture yet
 	b.tell(fmt.Sprintf(`{"tint": %q}`, b.wall("tint.png", 504, 288, png.Encode)))
-	b.key(5, color.RGBA{89, 37, 37, 255}) // the red of its place, pale and near the background
+	b.until("the red of its place behind a button", func() error { return b.reddish(5) })
+	b.until("and behind an empty key", func() error { return b.reddish(10) })
+
+	b.tell(fmt.Sprintf(`{"tint": %q}`, b.wall("blue.png", 504, 288, func(w io.Writer, _ image.Image) error {
+		img := image.NewRGBA(image.Rect(0, 0, 504, 288))
+		draw.Draw(img, img.Bounds(), image.NewUniform(color.RGBA{0, 0, 200, 255}), image.Point{}, draw.Src)
+		return png.Encode(w, img)
+	})))
+	b.until("a color between the two", func() error {
+		if c := b.deck().KeyPicture(10).RGBAAt(20, 20); c.R < 50 || c.B < 50 {
+			return fmt.Errorf("it is %v", c)
+		}
+		return nil
+	})
+	b.until("only the new one", func() error {
+		if c := b.deck().KeyPicture(10).RGBAAt(20, 20); c.R > c.B/2 {
+			return fmt.Errorf("it is %v", c)
+		}
+		return nil
+	})
 
 	b.tell(`{"colors": {"foreground": "#101010", "background": "#f0f0f0", "raised": "#e0e0e0"}}`)
 	b.until("light words on the black of the clock", func() error {
@@ -437,6 +457,13 @@ func TestTheme(t *testing.T) {
 		}
 		return errors.New("there are none")
 	})
+}
+
+func (b *bench) reddish(index int) error {
+	if c := b.deck().KeyPicture(index).RGBAAt(20, 20); int(c.R) < int(c.B)+25 {
+		return fmt.Errorf("it is %v", c)
+	}
+	return nil
 }
 
 func TestSaver(t *testing.T) {

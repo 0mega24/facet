@@ -22,6 +22,7 @@ const (
 	glideAfter = 300 * time.Millisecond
 	repeatRate = 90 * time.Millisecond
 	fadeTime   = 600 * time.Millisecond
+	wallTime   = 1800 * time.Millisecond // as long as the desktop takes
 	followWait = 300 * time.Millisecond
 	failedTime = 3 * time.Second
 	doneTime   = time.Second
@@ -69,8 +70,15 @@ type App struct {
 
 	from, to  draw.Palette
 	fadeStart time.Time
+	walls     map[string]change // by the text of the setting
 	puts      []put
 	teach     teacher
+}
+
+// change is a picture that takes the place of another one.
+type change struct {
+	path, from string
+	since      time.Time
 }
 
 type shown struct {
@@ -115,7 +123,7 @@ func New(ctx context.Context, path string, open func() (*hid.Deck, error)) (*App
 		path: path, open: open, set: source.NewSet(ctx),
 		requests: make(chan request), results: make(chan result, 16),
 		store: store{}, page: config.Home, light: -1, touched: time.Now(),
-		pressed: map[int]*press{}, edges: map[int]edge{}, levels: map[string]level{}, history: map[string][]uint8{},
+		pressed: map[int]*press{}, edges: map[int]edge{}, levels: map[string]level{}, history: map[string][]uint8{}, walls: map[string]change{},
 	}
 	a.stamp = stamp(path)
 	cfg, err := config.Load(path)
@@ -179,6 +187,11 @@ func (a *App) Run(ctx context.Context) {
 		now := time.Now()
 		again := a.advance(now)
 		a.render(now)
+		for _, w := range a.walls {
+			if w.from != "" && now.Sub(w.since) < wallTime+frame { // the last frame has only the new one
+				again = min(again, frame)
+			}
+		}
 		var events <-chan hid.Event
 		if a.dev != nil {
 			events = a.dev.Events
@@ -310,7 +323,7 @@ func (a *App) palette(now time.Time) draw.Palette {
 	if t >= 1 {
 		return a.to
 	}
-	return a.from.Mix(a.to, t*t*(3-2*t)) // slow at both ends
+	return a.from.Mix(a.to, smooth(t))
 }
 
 func (a *App) desktop(field string) any {

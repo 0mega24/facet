@@ -9,7 +9,7 @@ Pages of keys on an Elgato Stream Deck, in the colors of your desktop, from one 
 | ![System](assets/system.png) | ![One fader for each app](assets/per-app.png) |
 
 - **You can read it at a glance.** A raised tile is a button. A tile with a line under its name opens a
-  page. Text on black only tells you something. The accent color is on. Red is muted, recording or live. Yellow waits
+  page. Text without a tile only tells you something. The accent color is on. Red is muted, recording or live. Yellow waits
   for you.
 - **Bars and faders.** A bar runs across keys: tap its left half for less and its right half for more, by 5 at the ends
   and by 1 in the middle, or hold it and let go where it sounds right.
@@ -206,7 +206,7 @@ file = "~/.local/state/shell/state.json"   # JSON or TOML, read again when it ch
 
 [theme]
 from = "shell.colors"   # {"accent": "#5c89bd", "background": "#161418", ...}
-picture = "~/Pictures/wallpaper.jpg"   # optional: each key has the soft colors of its place on it
+picture = "~/Pictures/wallpaper.jpg"   # optional: runs softly behind all keys
 
 [keys.print]
 type = "readout"
