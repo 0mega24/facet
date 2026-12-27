@@ -165,6 +165,12 @@ func (a *App) tile(index int, p *place, now time.Time) draw.Tile {
 		if !t.First {
 			t.Label = ""
 		}
+		switch p.Part { // the two in the middle say what a press does
+		case p.Of/2 - 1:
+			t.Icon = "minus"
+		case p.Of / 2:
+			t.Icon = "plus"
+		}
 	case "fader":
 		at := a.level(p, now)
 		t.Shape, t.First, t.Value = draw.Up, p.Up, percent(at)
@@ -258,7 +264,11 @@ func (a *App) render(now time.Time) {
 	}
 	a.places = a.lay()
 	light := a.cfg.Deck.Brightness
-	if part := a.cfg.Pages[a.current()].Brightness; part > 0 {
+	page := a.current()
+	if a.locked() {
+		page = config.Locked // the saver is as dark
+	}
+	if part := a.cfg.Pages[page].Brightness; part > 0 {
 		light = max(light*part/100, 1)
 	}
 	if a.asleep(now) {

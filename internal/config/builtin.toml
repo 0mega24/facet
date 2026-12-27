@@ -80,6 +80,7 @@ rows = [["cpu:2", "memory:2"], ["gpu0:2", "gpu1:2"], ["disk"]]
 title = "Locked"
 icon = "lock"
 left = ["locked", "mic", ""]
+brightness = 25
 rows = [["", "hour", "minute"], ["prev", "play", "next"]]
 
 # ---- The left column ----
@@ -177,7 +178,7 @@ type = "slider"
 label = "Sound"
 value = "audio.level"
 set = "send audio level {to}"
-about = "Tap a part: that level. Hold: it glides there until you let go"
+about = "The left half lowers it, the right half raises it. Hold: it goes on until you let go"
 states = [{ when = "audio.muted", label = "Muted", look = "gray" }]
 
 [keys.mic-level]
@@ -185,7 +186,7 @@ type = "slider"
 label = "Mic"
 value = "audio.mic_level"
 set = "send audio mic-level {to}"
-about = "Tap a part: that gain. Hold: it glides there until you let go"
+about = "The left half lowers it, the right half raises it. Hold: it goes on until you let go"
 states = [{ when = "audio.mic_muted", label = "Muted", look = "gray" }]
 
 [keys.per-app]

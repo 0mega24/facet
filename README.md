@@ -11,7 +11,8 @@ Pages of keys on an Elgato Stream Deck, in the colors of your desktop, from one 
 - **You can read it at a glance.** A raised tile is a button. A tile with a line under its name opens a
   page. Text on black only tells you something. The accent color is on. Red is muted, recording or live. Yellow waits
   for you.
-- **Bars and faders.** A bar runs across keys: tap a part for that level, or hold it and let go where it sounds right.
+- **Bars and faders.** A bar runs across keys: tap its left half for less and its right half for
+  more, or hold it and let go where it sounds right.
 - **It follows the desktop.** The colors fade with your theme, the page of an app opens with the app, and a locked
   screen locks the deck too.
 - **Built in:** sound with one fader for each app, music, Minecraft with Prism Launcher, Steam, OBS, Vesktop, processor,
@@ -180,7 +181,7 @@ picture = "~/Pictures/wallpaper.jpg"   # JPEG, PNG or WebP; or a value, such as 
 ```
 
 `@backdrop` turns the whole deck into a window on the picture, with a clock on it; leave out `rows` for the picture alone. Any key brings the keys back. As the `saver`, the page
-takes over a locked deck after 10 seconds, and the picture drifts slowly; a press shows the page `locked` again.
+takes over a locked deck after 10 seconds, as dark as the page `locked`, and the picture drifts slowly; a press shows the page `locked` again.
 
 ## Sources
 

@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"maps"
 	"net"
 	"net/http"
@@ -182,7 +183,17 @@ func TestVesktop(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("XDG_RUNTIME_DIR", dir)
 	heard := make(chan string, 1)
-	serveUnix(t, filepath.Join(dir, "vesktop.sock"), func(_ net.Conn, line string) { heard <- line })
+	serveUnix(t, filepath.Join(dir, "vesktop.sock"), func(conn net.Conn, line string) {
+		time.Sleep(50 * time.Millisecond)
+		answer := "ok\n"
+		if line == "run-shortcut nope" {
+			answer = "error: invalid shortcut\n"
+		}
+		if _, err := io.WriteString(conn, answer); err != nil {
+			t.Errorf("nobody is there for the answer, and the real Vesktop crashes: %v", err)
+		}
+		heard <- line
+	})
 	s := runSource(t, vesktop)
 	s.want("running", true)
 	if err := s.say("toggleCamera"); err != nil {
@@ -191,6 +202,10 @@ func TestVesktop(t *testing.T) {
 	if got := <-heard; got != "run-shortcut toggleCamera" {
 		t.Errorf("Vesktop hears %q", got)
 	}
+	if err := s.say("nope"); err == nil {
+		t.Error("a refused shortcut is no error")
+	}
+	<-heard
 
 	// The plugin tells of a call. It is gone with the call, and with the process that wrote it.
 	call := filepath.Join(dir, "facet-discord.json")
