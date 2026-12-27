@@ -147,12 +147,13 @@ of four keys, and `@mine` is the key that opens the page `mine`. A page or key w
 | `art` | a picture behind the icon, such as the cover of an album |
 | `tint` | a picture whose main color the key has, instead of that of the wallpaper |
 | `press`, `hold` | actions; a hold is 0.6 s |
-| `on` | a condition: the key has the accent |
+| `on` | a condition: the key has the accent; a long text of a readout runs only while it is true |
 | `needs` | a condition: without it, the key is gray |
 | `states` | `[{ when = "audio.mic_muted", icon = "mic-off", label = "Muted", look = "red" }]`: the first that is true changes the key |
 | `from` | a list, such as `audio.apps`: one key for each item, with `{item.name}` |
 | `set` | slider and fader: the action with `{to}` |
-| `level`, `whole` | progress: the values of the line, with `label` at its start and `value` at its end; while `on` is true it is a wave that moves |
+| `level`, `whole` | progress: the values of the line, with `label` at its start and `value` at its end; while `on` is true, small bars dance where it is |
+| `hear` | progress: the app whose sound moves the bars, from low to high; facet hears only that app, only while the key shows |
 | `confirm` | a press shows a check mark |
 | `repeat` | a hold presses again and again |
 | `guest` | a condition: the key stands on Home while it is true |

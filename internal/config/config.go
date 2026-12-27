@@ -118,6 +118,7 @@ type Key struct {
 	Whole   string  `toml:"whole"`   // progress: the value of a full bar
 	Confirm bool    `toml:"confirm"` // a press shows a check mark
 	States  []State `toml:"states"`  // the first that is true changes the key
+	Hear    string  `toml:"hear"`    // progress: the app whose sound moves it
 	IfOn    Expr    `toml:"-"`
 	IfNeeds Expr    `toml:"-"`
 	IfGuest Expr    `toml:"-"`

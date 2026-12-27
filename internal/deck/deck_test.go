@@ -1,6 +1,7 @@
 package deck_test
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -113,6 +114,7 @@ set = "send desk level {to}"
 type = "readout"
 value = "{desk.title}"
 label = "{desk.artist}"
+on = "desk.playing"
 [keys.song-play]
 icon = "play"
 label = "Play"
@@ -418,13 +420,13 @@ func TestSong(t *testing.T) {
 	if inked(1) == nil || inked(3) == nil {
 		t.Error("a short title is on more than one key")
 	}
-	line := func(index, x int) error { // so thin that its color is soft
-		if c := b.deck().KeyPicture(index).RGBAAt(x, 50); int(c.G) < int(c.R)+40 {
+	line := func(index, x int) error { // so small that its color is soft
+		if c := b.deck().KeyPicture(index).RGBAAt(x, 65); int(c.G) < int(c.R)+40 {
 			return fmt.Errorf("no line at %d of key %d: %v", x, index, c)
 		}
 		return nil
 	}
-	b.until("half of the line", func() error { return errors.Join(line(11, 36), line(12, 18)) })
+	b.until("half of the line", func() error { return errors.Join(line(11, 36), line(12, 20)) })
 	if line(12, 60) == nil || line(13, 36) == nil {
 		t.Error("the line is full too early")
 	}
@@ -440,18 +442,27 @@ func TestSong(t *testing.T) {
 		return nil
 	})
 	b.tell(`{"playing": true}`)
-	b.until("a wave that moves", func() error {
+	b.until("bars that dance", func() error {
 		if still() {
 			return errors.New("nothing moves")
 		}
 		return nil
 	})
-	b.tell(`{"playing": false, "title": "A title that is too long for one key"}`)
+	b.tell(`{"title": "A title that is too long for one key"}`)
 	b.until("a long title on all keys", func() error { return errors.Join(inked(1), inked(2), inked(3)) })
 	time.Sleep(3500 * time.Millisecond)
-	if still() {
+	before := b.deck().KeyPicture(1)
+	time.Sleep(300 * time.Millisecond)
+	if bytes.Equal(before.Pix, b.deck().KeyPicture(1).Pix) {
 		t.Error("the long title does not run")
 	}
+	b.tell(`{"playing": false}`)
+	b.until("a long title that stops with the song", func() error {
+		if !still() {
+			return errors.New("something moves")
+		}
+		return nil
+	})
 	b.tell(fmt.Sprintf(`{"wallpaper": %q}`, b.wall("cover.png", 300, 100, png.Encode)))
 	b.key(6, color.RGBA{0, 200, 0, 255}) // the middle of the cover
 	b.until("an icon in the color of the cover", func() error {

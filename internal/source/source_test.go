@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"maps"
+	"math"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -389,4 +390,29 @@ func TestOBS(t *testing.T) {
 	}
 	s.want("scene", "Full Game")
 	s.want("scenes", []any{map[string]any{"name": "Desk", "shown": false}, map[string]any{"name": "Full Game", "shown": true}})
+}
+
+func TestSpectrum(t *testing.T) {
+	var s spectrum
+	hear := func(tone float64) (bars [4]float64, heard bool) {
+		for range 20 {
+			var sound [hearWindow]float64
+			for i := range sound {
+				sound[i] = .1 * math.Sin(2*math.Pi*tone*float64(i)/hearRate)
+			}
+			bars, heard = s.next(&sound)
+		}
+		return bars, heard
+	}
+	for band, tone := range []float64{90, 300, 1000, 3000} {
+		if bars, heard := hear(tone); !heard || bars[band] < .9 {
+			t.Errorf("a tone of %v Hz gives %v, want bar %d", tone, bars, band)
+		}
+	}
+	if bars, _ := hear(90); bars[1] > .1 || bars[2] > .1 || bars[3] > .1 {
+		t.Errorf("a low tone gives %v, want only the first bar", bars)
+	}
+	if bars, heard := hear(0); heard || bars[0] > .1 {
+		t.Errorf("silence gives %v", bars)
+	}
 }

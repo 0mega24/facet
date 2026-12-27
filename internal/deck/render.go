@@ -207,10 +207,12 @@ func (a *App) tile(index int, p *place, now time.Time) draw.Tile {
 	case "progress":
 		at, _ := config.Number(v.Value(p.Key.Level))
 		whole, _ := config.Number(v.Value(p.Key.Whole))
-		at, t.Wave = a.play(p.Key.Level, at, p.look.Look == "on", now)
-		if t.Wave > 0 {
-			t.Phase = float64(now.UnixMilli()%waveTime) / waveTime
+		on := p.look.Look == "on"
+		if on {
+			a.hear = say(p.Key.Hear)
 		}
+		at, t.Dance = a.play(p.Key.Level, at, on, now)
+		t.Bars = a.plays[p.Key.Level].bars
 		t.Shape, t.Fill, t.Part, t.Of = draw.Progress, at/max(whole, 1), p.Part, p.Of
 		t.Value = say(p.look.Value)
 	default:
@@ -220,12 +222,18 @@ func (a *App) tile(index int, p *place, now time.Time) draw.Tile {
 		}
 		if t.Of > 1 {
 			text := t.Value + "\n" + t.Label
-			if a.texts[p.Name].text != text {
-				a.texts[p.Name] = running{text, now}
+			r := a.texts[p.Name]
+			if r.text != text {
+				r = running{text: text}
 			}
+			if r.on {
+				r.ran += now.Sub(r.at)
+			}
+			r.on, r.at = p.Key.On == "" || p.Key.IfOn.True(v), now
+			a.texts[p.Name] = r
 			if a.painter.Runs(t.Value, t.Label) {
-				a.moving = true
-				t.Run = now.Sub(a.texts[p.Name].since).Seconds()
+				a.moving = a.moving || r.on
+				t.Run = r.ran.Seconds()
 			}
 		}
 	}
@@ -241,11 +249,28 @@ func (a *App) tile(index int, p *place, now time.Time) draw.Tile {
 	return t
 }
 
-// play is where a progress is now: its source tells that only once a second. It also says how high its wave is.
+// bars are those of the sound, or a dance of their own while nothing is heard.
+func (a *App) bars(now time.Time) (bars [4]float64) {
+	if a.ear != nil {
+		if heard := a.ear.Bands(); heard != nil {
+			return *heard
+		}
+	}
+	at := float64(now.UnixMilli()%danceTime) / danceTime
+	for i, often := range []float64{3, 4, 2, 5} { // in a round
+		bars[i] = .5 + .5*math.Sin(2*math.Pi*(often*at+float64(i)*.3))
+	}
+	return bars
+}
+
+// play is where a progress is now: its source tells that only once a second. It also says how lively it is.
 func (a *App) play(path string, at float64, on bool, now time.Time) (float64, float64) {
 	l := a.plays[path]
 	if l.at != at {
 		l.at, l.since = at, now
+	}
+	if on {
+		l.bars = a.bars(now)
 	}
 	if l.on != on {
 		l.on, l.turned = on, now
@@ -254,13 +279,13 @@ func (a *App) play(path string, at float64, on bool, now time.Time) (float64, fl
 		}
 	}
 	a.plays[path] = l
-	wave := min(float64(now.Sub(l.turned))/float64(400*time.Millisecond), 1)
+	lively := min(float64(now.Sub(l.turned))/float64(400*time.Millisecond), 1)
 	if !on {
-		a.moving = a.moving || wave < 1
-		return at, 1 - wave
+		a.moving = a.moving || lively < 1
+		return at, 1 - lively
 	}
 	a.moving = true
-	return at + min(now.Sub(l.since).Seconds(), 2), wave
+	return at + min(now.Sub(l.since).Seconds(), 2), lively
 }
 
 // behind is the part of the page's picture that an empty key or a readout shows. The saver drifts over a
@@ -336,7 +361,7 @@ func (a *App) render(now time.Time) {
 	if a.dev == nil {
 		return
 	}
-	a.places, a.moving = a.lay(), false
+	a.places, a.moving, a.hear = a.lay(), false, ""
 	light := a.cfg.Deck.Brightness
 	page := a.current()
 	if a.locked() {

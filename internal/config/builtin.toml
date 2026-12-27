@@ -171,6 +171,7 @@ about = "The next song. Hold: 10 seconds on"
 type = "readout"
 value = "{music.title}"
 label = "{music.artist}"
+on = "music.playing"
 needs = "music.title"
 
 [keys.track-play]
@@ -203,6 +204,7 @@ about = "The next song. Hold: 10 seconds on"
 [keys.track-progress]
 type = "progress"
 level = "music.position"
+hear = "spotify"
 tint = "{music.cover}"
 on = "music.playing"
 whole = "music.length"
@@ -233,6 +235,7 @@ about = "Shuffle on or off"
 type = "readout"
 value = "{other.title}"
 label = "{other.artist}"
+on = "other.playing"
 needs = "other.title"
 
 [keys.media-play]
@@ -272,6 +275,7 @@ about = "The next one"
 [keys.media-progress]
 type = "progress"
 level = "other.position"
+hear = "{other.app}"
 tint = "{other.cover}"
 on = "other.playing"
 whole = "other.length"

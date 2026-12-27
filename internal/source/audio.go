@@ -17,6 +17,7 @@ type device struct {
 	Name        string
 	Description string
 	Mute        bool
+	Corked      bool // it waits
 	Sink        int
 	Source      int
 	Volume      map[string]struct {
@@ -42,6 +43,9 @@ func (d *device) app() string {
 	}
 	return "Unknown"
 }
+
+// ownName is that of the stream of an [Ear], which does not hear the mic.
+const ownName = "facet"
 
 type mixer struct {
 	Sinks         []device
@@ -168,7 +172,7 @@ func (s *audioState) values(m *mixer) map[string]any {
 	v["apps"] = apps
 	listener := ""
 	for _, d := range m.SourceOutputs {
-		if !monitors[d.Source] {
+		if !monitors[d.Source] && d.app() != ownName {
 			listener = title(d.app())
 			break
 		}
