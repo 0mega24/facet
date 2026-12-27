@@ -207,13 +207,26 @@ func (a *App) tile(index int, p *place, now time.Time) draw.Tile {
 	case "progress":
 		at, _ := config.Number(v.Value(p.Key.Level))
 		whole, _ := config.Number(v.Value(p.Key.Whole))
-		t.Shape, t.First, t.Last = draw.Across, p.Part == 0, p.Part == p.Of-1
-		t.Fill, t.Of = part(at/max(whole, 1), p.Part, p.Of), p.Of
+		at, t.Wave = a.play(p.Key.Level, at, p.look.Look == "on", now)
+		if t.Wave > 0 {
+			t.Phase = float64(now.UnixMilli()%waveTime) / waveTime
+		}
+		t.Shape, t.Fill, t.Part, t.Of = draw.Progress, at/max(whole, 1), p.Part, p.Of
 		t.Value = say(p.look.Value)
 	default:
 		t.Value = say(p.look.Value)
 		if p.Key.From == "" {
 			t.Part, t.Of = p.Part, p.Of
+		}
+		if t.Of > 1 {
+			text := t.Value + "\n" + t.Label
+			if a.texts[p.Name].text != text {
+				a.texts[p.Name] = running{text, now}
+			}
+			if a.painter.Runs(t.Value, t.Label) {
+				a.moving = true
+				t.Run = now.Sub(a.texts[p.Name].since).Seconds()
+			}
 		}
 	}
 	if h := a.pressed[index]; h != nil && h.hold != "" && !h.done {
@@ -226,6 +239,28 @@ func (a *App) tile(index int, p *place, now time.Time) draw.Tile {
 		t.Edge = draw.Lit
 	}
 	return t
+}
+
+// play is where a progress is now: its source tells that only once a second. It also says how high its wave is.
+func (a *App) play(path string, at float64, on bool, now time.Time) (float64, float64) {
+	l := a.plays[path]
+	if l.at != at {
+		l.at, l.since = at, now
+	}
+	if l.on != on {
+		l.on, l.turned = on, now
+		if !on {
+			l.since = now
+		}
+	}
+	a.plays[path] = l
+	wave := min(float64(now.Sub(l.turned))/float64(400*time.Millisecond), 1)
+	if !on {
+		a.moving = a.moving || wave < 1
+		return at, 1 - wave
+	}
+	a.moving = true
+	return at + min(now.Sub(l.since).Seconds(), 2), wave
 }
 
 // behind is the part of the page's picture that an empty key or a readout shows. The saver drifts over a
@@ -301,7 +336,7 @@ func (a *App) render(now time.Time) {
 	if a.dev == nil {
 		return
 	}
-	a.places = a.lay()
+	a.places, a.moving = a.lay(), false
 	light := a.cfg.Deck.Brightness
 	page := a.current()
 	if a.locked() {

@@ -50,9 +50,10 @@ type Shape int
 
 // The shapes.
 const (
-	Plain  Shape = iota
-	Across       // a part of a bar
-	Up           // a part of a fader
+	Plain    Shape = iota
+	Across         // a part of a bar
+	Up             // a part of a fader
+	Progress       // a part of a thin line
 	Graph
 )
 
@@ -67,14 +68,17 @@ type Tile struct {
 	Value   string
 	Badge   string
 	Picture string // the path of a picture that fills the key
-	Art     string // the path of one behind the icon, without the label
+	Art     string // the path of one behind the icon, without the label; it colors a progress
 	Part    int    // of words or progress over some keys
 	Of      int
 	Big     bool // the value fills the key
 	Hold    float64
 	Edge    Edge
 	Shape   Shape
-	Fill    float64 // of this key's part of the bar or fader
+	Fill    float64 // of this key's part of the bar or fader, or of the whole progress
+	Run     float64 // seconds since a long text began to run
+	Phase   float64 // where the wave of a progress is
+	Wave    float64 // how high it is
 	First   bool
 	Last    bool
 	Graph   [Samples]uint8
@@ -103,6 +107,7 @@ type Painter struct {
 	brandAt      map[string]rune
 	pictures     map[string]image.Image
 	walls        map[wall]*image.RGBA // nil for one that cannot be read
+	tints        map[string]color.RGBA
 }
 
 // NewPainter loads the fonts.
@@ -110,11 +115,13 @@ func NewPainter(size int) (*Painter, error) {
 	p := &Painter{
 		size: size, u: float64(size) / 72,
 		lucideAt: glyphs(lucideNames), brandAt: glyphs(brandNames), pictures: map[string]image.Image{}, walls: map[wall]*image.RGBA{},
+		tints: map[string]color.RGBA{},
 	}
+	other := newFallback()
 	for data, to := range map[*[]byte]**typeface{
 		&lucideFont: &p.lucide, &brandFont: &p.brand, &mediumFont: &p.medium, &boldFont: &p.bold, &clockFont: &p.clock,
 	} {
-		face, err := newTypeface(*data)
+		face, err := newTypeface(*data, other)
 		if err != nil {
 			return nil, err
 		}
@@ -171,7 +178,7 @@ func (p *Painter) Tile(t *Tile, c *Palette) *image.RGBA {
 	if t.Art != "" && t.Shape == Plain && look != Gray && k.cover(t.Art) {
 		k.box(0, 0, 72, 72, 11, color.RGBA{A: 0x78})
 		if look == On {
-			k.ring(3, c.Accent)
+			k.ring(3, k.tint(t.Art, c))
 		}
 		ink = color.RGBA{0xff, 0xff, 0xff, 0xff}
 		bare := *t
@@ -209,6 +216,8 @@ func (p *Painter) Tile(t *Tile, c *Palette) *image.RGBA {
 		k.across(t, c)
 	case Up:
 		k.up(t, c)
+	case Progress:
+		k.progress(t, c)
 	case Graph:
 		k.graph(t, c)
 	default:
@@ -307,102 +316,6 @@ func (k canvas) words(t *Tile, ink, quiet color.RGBA) {
 	}
 }
 
-// spread puts the part of a wide text that is on this key: the value in one or two lines, and the label below. A word
-// is never half on one key and half on the next one, because there is a gap between them.
-func (k canvas) spread(t *Tile, ink, quiet color.RGBA) {
-	put := func(cells []string, rows int, face *typeface, size float64, c color.RGBA, lines ...float64) {
-		for row := range rows {
-			k.left(cells[row*t.Of+t.Part], face, size, lines[row], c)
-		}
-	}
-	size, rows := 23.0, 1
-	line := func(text string, least float64) (cells []string, ok bool) {
-		for size = 23; !ok && size > least; {
-			size--
-			cells, ok = k.flow(text, k.bold, size, t.Of, false)
-		}
-		return cells, ok
-	}
-	cells, ok := line(t.Value, 17)
-	if end := strings.IndexAny(t.Value, "([-"); !ok && end > 1 && t.Value[end-1] == ' ' { // "(feat. ...)" or "- Remastered"
-		cells, ok = line(t.Value[:end], 14)
-	}
-	for size = max(size, 16); !ok && size > 11; {
-		size--
-		rows = 2
-		cells, ok = k.flow(t.Value, k.bold, size, t.Of*rows, size <= 11)
-	}
-	below, _ := k.flow(t.Label, k.medium, 14, t.Of, true)
-	if rows == 1 {
-		put(cells, 1, k.bold, size, ink, 35)
-		put(below, 1, k.medium, 14, quiet, 56)
-		return
-	}
-	put(cells, 2, k.bold, size, ink, 22, 40)
-	put(below, 1, k.medium, 14, quiet, 61)
-}
-
-const spreadRoom = 66
-
-// flow gives each key the words that fit on it, and says if all do. With force, long words are cut in pieces and the
-// end of a text that is too long is left out.
-func (k canvas) flow(text string, face *typeface, size float64, keys int, force bool) ([]string, bool) {
-	cells := make([]string, keys)
-	fits := func(s string) bool { return k.wide(s, face, size) <= spreadRoom*k.u }
-	at := 0
-	words := strings.Fields(text)
-	for i := 0; i < len(words); i++ {
-		word := words[i]
-		switch next := strings.TrimSpace(cells[at] + " " + word); {
-		case fits(next):
-			cells[at] = next
-		case cells[at] == "" && !force:
-			return cells, false
-		case cells[at] == "":
-			full := []rune(word)
-			n := len(full)
-			for n > 1 && !fits(string(full[:n])) {
-				n--
-			}
-			cells[at], words[i] = string(full[:n]), string(full[n:])
-			if words[i] == "" {
-				break
-			}
-			fallthrough
-		default:
-			if at == keys-1 {
-				full := []rune(cells[at])
-				for len(full) > 0 && !fits(string(full)+"…") {
-					full = full[:len(full)-1]
-				}
-				cells[at] = strings.TrimRight(string(full), " .,-(") + "…"
-				return cells, false
-			}
-			at++
-			i-- // the same word again on the next key
-		}
-	}
-	return cells, true
-}
-
-func (k canvas) wide(s string, face *typeface, size float64) float64 {
-	f, err := face.at(size * k.u)
-	if err != nil {
-		return 0
-	}
-	return float64(font.MeasureString(f, s)) / 64
-}
-
-// left draws a line from the left edge.
-func (k canvas) left(s string, face *typeface, size, y float64, c color.RGBA) {
-	f, err := face.at(size * k.u)
-	if err != nil {
-		return
-	}
-	d := font.Drawer{Dst: k.out, Src: image.NewUniform(c), Face: f, Dot: fixed.Point26_6{X: fixed.Int26_6(3 * k.u * 64), Y: fixed.Int26_6(y * k.u * 64)}}
-	d.DrawString(s)
-}
-
 // shadow puts a soft one under what show draws: small and large again is a blur.
 func (k canvas) shadow(show func(canvas, color.RGBA)) {
 	sharp, small := image.NewRGBA(k.out.Bounds()), image.NewRGBA(image.Rect(0, 0, 14, 14))
@@ -419,19 +332,11 @@ func (k canvas) across(t *Tile, c *Palette) {
 	}
 	if t.First {
 		left = 4
-		if t.Of > 0 { // the time at both ends
-			k.text(t.Label, k.bold, 17, 36, 26, 64, c.Ink)
-		} else {
-			k.text(t.Label, k.medium, 13, 38, 25, 64, c.Ink)
-		}
+		k.text(t.Label, k.medium, 13, 38, 25, 64, c.Ink)
 	}
 	if t.Last {
 		right = 68
-		if t.Of > 0 {
-			k.text(t.Value, k.bold, 17, 36, 26, 64, c.Ink)
-		} else {
-			k.text(t.Value, k.bold, 19, 36, 27, 64, c.Ink)
-		}
+		k.text(t.Value, k.bold, 19, 36, 27, 64, c.Ink)
 	}
 	if !t.First && !t.Last {
 		k.icon(t.Icon, 22, 36, 20, c.Muted)
@@ -674,13 +579,7 @@ func (k canvas) strongest(s Slice, c *Palette) color.RGBA {
 	if n := float64((k.size + 2) / 3); all/(n*n) > 30*30 {
 		found = color.RGBA{uint8(sum[0] / all), uint8(sum[1] / all), uint8(sum[2] / all), 0xff}
 	}
-	top := float64(max(found.R, found.G, found.B, 1))
-	bright, toward := 240.0, .22
-	if c.light() {
-		bright, toward = 150, .15
-	}
-	full := func(v uint8) uint8 { return uint8(float64(v) * bright / top) }
-	return mix(color.RGBA{full(found.R), full(found.G), full(found.B), 0xff}, c.Ink, toward)
+	return lively(found, c, .22)
 }
 
 // icon draws an icon around a center.

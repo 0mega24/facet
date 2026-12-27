@@ -1,5 +1,7 @@
 {
   lib,
+  runCommand,
+  noto-fonts-cjk-sans-static,
   buildGoLatestModule,
   makeWrapper,
   playerctl,
@@ -8,6 +10,12 @@
   wtype,
   xdg-utils,
 }:
+let
+  # For Japanese, Chinese and Korean: one file of a large package.
+  font = runCommand "facet-font" { } ''
+    cp ${noto-fonts-cjk-sans-static}/share/fonts/opentype/noto-cjk/NotoSansCJK-Bold.ttc $out
+  '';
+in
 buildGoLatestModule {
   pname = "facet";
   version = "0.1.0";
@@ -30,7 +38,7 @@ buildGoLatestModule {
   nativeBuildInputs = [ makeWrapper ];
   # The programs that the sources and actions start. The user's own come first.
   postInstall = ''
-    wrapProgram $out/bin/facet --suffix PATH : ${
+    wrapProgram $out/bin/facet --set-default FACET_FONT ${font} --suffix PATH : ${
       lib.makeBinPath [
         playerctl
         pulseaudio

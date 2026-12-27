@@ -24,7 +24,7 @@ left = ["home", "mic", "notices"]
 [pages.home]
 title = "Home"
 icon = "house"
-rows = [["@music", "@sound", "@talk"], ["@apps", "@games", "@stream"], ["@system", "", "lock"]]
+rows = [["@music", "@media", "@sound"], ["@talk", "@stream", "@apps", "@games"], ["@system", "", "lock"]]
 
 [pages.apps]
 title = "Apps"

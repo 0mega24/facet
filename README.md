@@ -65,12 +65,14 @@ KERNEL=="hidraw*", SUBSYSTEM=="hidraw", KERNELS=="*:0FD9:*", TAG+="uaccess"
 
 facet uses `pactl` for sound, `playerctl` for music, `wl-copy` for the clipboard and `wtype` for keystrokes, when they are there.
 
+Text that its own fonts do not have, such as Japanese, Chinese or Korean, comes from the font in `FACET_FONT` or from one
+that `fc-list` finds. The Nix package has one.
 
 ## Discord
 
 With [Vesktop](https://github.com/Vencord/Vesktop), the deck mutes, deafens, turns the camera on and hangs up as it is.
 The Vencord plugin in `vencord/` tells it the rest: the channel, who speaks, who is muted, who calls, and mentions. Then
-Mic mutes you where the others see it; hold it to mute every program.
+Mic mutes you where the others see it; hold it to mute all sound.
 
 Vencord builds its plugins in, so build it with this one:
 
@@ -141,7 +143,7 @@ of four keys, and `@mine` is the key that opens the page `mine`. A page or key w
 |---|---|
 | `type` | `button`, `readout`, `slider`, `fader`, `graph` or `progress` |
 | `icon` | a Lucide name, `brand/<name>` of Simple Icons, or a PNG next to the file |
-| `label`, `value`, `badge`, `picture` | text with `{values}` in it; a readout can run over some keys, such as `track:3` |
+| `label`, `value`, `badge`, `picture` | text with `{values}` in it; a readout can have some keys, such as `track:3`, and a long text runs through them |
 | `art` | a picture behind the icon, such as the cover of an album |
 | `press`, `hold` | actions; a hold is 0.6 s |
 | `on` | a condition: the key has the accent |
@@ -149,7 +151,7 @@ of four keys, and `@mine` is the key that opens the page `mine`. A page or key w
 | `states` | `[{ when = "audio.mic_muted", icon = "mic-off", label = "Muted", look = "red" }]`: the first that is true changes the key |
 | `from` | a list, such as `audio.apps`: one key for each item, with `{item.name}` |
 | `set` | slider and fader: the action with `{to}` |
-| `level`, `whole` | progress: the values of the bar, with `label` at its start and `value` at its end |
+| `level`, `whole` | progress: the values of the line, with `label` at its start and `value` at its end; while `on` is true it is a wave that moves, and `art` gives its color |
 | `confirm` | a press shows a check mark |
 | `repeat` | a hold presses again and again |
 | `guest` | a condition: the key stands on Home while it is true |

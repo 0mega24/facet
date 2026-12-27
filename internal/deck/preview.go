@@ -63,6 +63,6 @@ func (a *App) DrawPage(name string) {
 	}
 	a.show(name, true)
 	a.render(time.Now())
-	a.render(time.Now()) // the page is a value too
+	a.render(time.Now().Add(time.Second)) // the page is a value too, and a progress has its full wave
 	_ = a.dev.SetBrightness(100)
 }
