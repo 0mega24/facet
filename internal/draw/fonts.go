@@ -33,14 +33,15 @@ var (
 type typeface struct {
 	font  *opentype.Font
 	sizes map[float64]font.Face
+	other *fallback // nil for one that is itself the other
 }
 
-func newTypeface(data []byte) (*typeface, error) {
+func newTypeface(data []byte, other *fallback) (*typeface, error) {
 	f, err := opentype.Parse(data)
 	if err != nil {
 		return nil, fmt.Errorf("parse a font: %w", err)
 	}
-	return &typeface{f, map[float64]font.Face{}}, nil
+	return &typeface{f, map[float64]font.Face{}, other}, nil
 }
 
 func (t *typeface) at(size float64) (font.Face, error) {
@@ -50,6 +51,9 @@ func (t *typeface) at(size float64) (font.Face, error) {
 	face, err := opentype.NewFace(t.font, &opentype.FaceOptions{Size: size, DPI: 72, Hinting: font.HintingNone})
 	if err != nil {
 		return nil, fmt.Errorf("a font of %g pixels: %w", size, err)
+	}
+	if t.other != nil {
+		face = &mixed{face, t, size}
 	}
 	t.sizes[size] = face
 	return face, nil

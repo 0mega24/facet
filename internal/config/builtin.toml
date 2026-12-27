@@ -38,7 +38,7 @@ builtin = "vesktop"
 [pages.home]
 title = "Home"
 icon = "house"
-rows = [["@music", "@sound", "@talk"], ["@games", "@stream"], ["@system", "@media"]]
+rows = [["@music", "@media", "@sound"], ["@talk", "@stream", "@games"], ["@system"]]
 
 [pages.music]
 title = "Music"
@@ -111,13 +111,18 @@ states = [{ when = "deck.page=home", look = "readout", icon = "none", value = "{
 icon = "mic"
 label = "Mic"
 press = "send audio mic-mute"
+hold = "send audio mute"
 needs = "audio.mic"
-about = "Mutes your mic"
+about = "Mutes your mic. Hold: mutes all sound"
 # In a call that Discord tells of (vencord/), the others see that you are muted.
 states = [
+  { when = "vesktop.muted and audio.muted", icon = "volume-x", label = "All muted", look = "red", press = "send vesktop toggleMute" },
+  { when = "audio.mic_muted and audio.muted", icon = "volume-x", label = "All muted", look = "red" },
   { when = "audio.mic_muted", icon = "mic-off", label = "Muted", look = "red" },
-  { when = "vesktop.muted", icon = "mic-off", label = "Muted", look = "red", press = "send vesktop toggleMute", hold = "send audio mic-mute" },
-  { when = "vesktop.channel", press = "send vesktop toggleMute", hold = "send audio mic-mute", about = "Mutes you in the call. Hold: for every program" },
+  { when = "vesktop.muted", icon = "mic-off", label = "Muted", look = "red", press = "send vesktop toggleMute" },
+  { when = "vesktop.channel and audio.muted", icon = "volume-x", label = "No sound", look = "yellow", press = "send vesktop toggleMute" },
+  { when = "audio.muted", icon = "volume-x", label = "No sound", look = "yellow" },
+  { when = "vesktop.channel", press = "send vesktop toggleMute", about = "Mutes you in the call. Hold: mutes all sound" },
 ]
 
 [keys.locked]
@@ -196,6 +201,8 @@ about = "The next song. Hold: 10 seconds on"
 [keys.track-progress]
 type = "progress"
 level = "music.position"
+on = "music.playing"
+art = "{music.cover}"
 whole = "music.length"
 label = "{music.position|time}"
 value = "{music.length|time}"
@@ -258,6 +265,8 @@ about = "The next one"
 [keys.media-progress]
 type = "progress"
 level = "other.position"
+on = "other.playing"
+art = "{other.cover}"
 whole = "other.length"
 label = "{other.position|time}"
 value = "{other.length|time}"

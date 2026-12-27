@@ -96,9 +96,7 @@ func (a *App) down(i int, now time.Time) {
 		return
 	}
 	p.hold = p.look.Hold
-	if !p.readout() {
-		p.action = p.look.Press
-	}
+	p.action = p.look.Press
 	if p.Key.Repeat {
 		p.repeat, p.repeatAfter, p.hold = p.action, 2*repeatRate+glideAfter, ""
 	}

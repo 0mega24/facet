@@ -236,7 +236,7 @@ func (a *App) put(r *Request) error {
 func (a *App) lessons() (all []Lesson) {
 	for i := range a.places {
 		p := &a.places[i]
-		if p.Key == nil || p.readout() && p.look.Hold == "" {
+		if p.Key == nil || p.readout() && p.look.Hold == "" && p.look.Press == "" {
 			continue
 		}
 		v := scope{store: a.store, item: p.item}
@@ -251,7 +251,7 @@ func (a *App) lessons() (all []Lesson) {
 		}
 		all = append(all, Lesson{
 			Index: i, Label: label, About: config.Fill(p.look.About, v, nil), Gray: p.gray,
-			Hold: p.Key.Type != "slider" && (p.look.Press == "" || p.readout()),
+			Hold: p.Key.Type != "slider" && p.look.Press == "",
 		})
 	}
 	return all

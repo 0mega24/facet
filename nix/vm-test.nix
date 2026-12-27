@@ -105,9 +105,14 @@ pkgs.testers.runNixOSTest {
         shot("muted")
         fake(f"tap {MIC}")
         until("the mic is on", lambda: "no" in user("pactl get-source-mute @DEFAULT_SOURCE@"))
+        fake(f"hold {MIC} 800")
+        until("all sound is off", lambda: "yes" in user("pactl get-sink-mute @DEFAULT_SINK@"))
+        assert "no" in user("pactl get-source-mute @DEFAULT_SOURCE@"), "the hold muted the mic too"
+        fake(f"hold {MIC} 800")
+        until("the sound is on", lambda: "no" in user("pactl get-sink-mute @DEFAULT_SINK@"))
 
     with subtest("media"):
-        fake("tap 12")
+        fake("tap 2")
         page("media")
         until("it plays", lambda: values()["other"].get("playing"))
         shot("media")
@@ -120,7 +125,7 @@ pkgs.testers.runNixOSTest {
         fake(f"tap {HOME}")
 
     with subtest("sound"):
-        fake("tap 2")
+        fake("tap 3")
         page("sound")
         user("pactl set-sink-volume @DEFAULT_SINK@ 50%")
         until("facet hears of it", lambda: values()["audio"]["level"] == 50)
@@ -138,7 +143,7 @@ pkgs.testers.runNixOSTest {
         shot("per-app")
         fake(f"tap {HOME}")
 
-    for key, name in {3: "talk", 6: "games", 7: "stream", 11: "system"}.items():
+    for key, name in {1: "music", 6: "talk", 7: "stream", 8: "games", 11: "system"}.items():
         page("home")
         fake(f"tap {key}")
         page(name)

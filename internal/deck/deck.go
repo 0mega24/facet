@@ -29,6 +29,8 @@ const (
 	wakeTime   = 10 * time.Second
 	frame      = 25 * time.Millisecond
 	driftRate  = 250 * time.Millisecond
+	moveRate   = 50 * time.Millisecond
+	waveTime   = 1600 // milliseconds for one wave
 )
 
 // App is the running program.
@@ -71,6 +73,9 @@ type App struct {
 	from, to  draw.Palette
 	fadeStart time.Time
 	walls     map[string]change // by the text of the setting
+	texts     map[string]running
+	plays     map[string]playing
+	moving    bool // a picture of the page never stands still
 	puts      []put
 	teach     teacher
 }
@@ -79,6 +84,20 @@ type App struct {
 type change struct {
 	path, from string
 	since      time.Time
+}
+
+// running is a text over some keys.
+type running struct {
+	text  string
+	since time.Time
+}
+
+// playing is a progress between two reports of its source.
+type playing struct {
+	at     float64
+	since  time.Time
+	on     bool
+	turned time.Time
 }
 
 type shown struct {
@@ -124,6 +143,7 @@ func New(ctx context.Context, path string, open func() (*hid.Deck, error)) (*App
 		requests: make(chan request), results: make(chan result, 16),
 		store: store{}, page: config.Home, light: -1, touched: time.Now(),
 		pressed: map[int]*press{}, edges: map[int]edge{}, levels: map[string]level{}, history: map[string][]uint8{}, walls: map[string]change{},
+		texts: map[string]running{}, plays: map[string]playing{},
 	}
 	a.stamp = stamp(path)
 	cfg, err := config.Load(path)
@@ -191,6 +211,9 @@ func (a *App) Run(ctx context.Context) {
 			if w.from != "" && now.Sub(w.since) < wallTime+frame { // the last frame has only the new one
 				again = min(again, frame)
 			}
+		}
+		if a.moving && a.light > 0 {
+			again = min(again, moveRate)
 		}
 		var events <-chan hid.Event
 		if a.dev != nil {

@@ -127,6 +127,7 @@ confirm = true
 type = "progress"
 level = "desk.position"
 whole = "desk.length"
+on = "desk.playing"
 [keys.fader]
 type = "fader"
 from = "desk.apps"
@@ -153,6 +154,20 @@ type bench struct {
 
 	mu   sync.Mutex
 	fake *fakedeck.Deck // nil while it is unplugged
+}
+
+// TestMain keeps the programs and logins of the person who runs the tests out of them.
+func TestMain(m *testing.M) {
+	dir, err := os.MkdirTemp("", "facet")
+	if err != nil {
+		panic(err)
+	}
+	for _, name := range []string{"HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME", "XDG_CONFIG_HOME", "DBUS_SESSION_BUS_ADDRESS"} {
+		_ = os.Setenv(name, dir)
+	}
+	code := m.Run()
+	_ = os.RemoveAll(dir)
+	os.Exit(code)
 }
 
 func start(t *testing.T, model, first string) *bench {
@@ -397,14 +412,39 @@ func TestSong(t *testing.T) {
 		}
 		return errors.New("no words")
 	}
-	b.tell(`{"title": "Two words", "artist": "Me", "position": 50, "length": 100}`)
-	b.until("a word on each key", func() error { return errors.Join(inked(1), inked(2)) })
-	if inked(3) == nil {
-		t.Error("two words reach the third key")
+	b.tell(`{"title": "Short", "artist": "Me", "position": 50, "length": 100}`)
+	b.until("a short title in the middle", func() error { return inked(2) })
+	if inked(1) == nil || inked(3) == nil {
+		t.Error("a short title is on more than one key")
 	}
-	b.until("half of the bar", func() error {
-		return errors.Join(b.is(11, 36, 47, accent), b.is(12, 18, 47, accent), b.is(12, 54, 47, raised), b.is(13, 36, 47, raised))
+	b.until("half of the line", func() error { return errors.Join(b.is(11, 36, 50, accent), b.is(12, 18, 50, accent)) })
+	if b.is(12, 60, 50, accent) == nil || b.is(13, 36, 50, accent) == nil {
+		t.Error("the line is full too early")
+	}
+	still := func() bool {
+		before := b.deck().State().Pictures
+		time.Sleep(300 * time.Millisecond)
+		return b.deck().State().Pictures == before
+	}
+	b.until("nothing moves on a page that waits", func() error {
+		if !still() {
+			return errors.New("something moves")
+		}
+		return nil
 	})
+	b.tell(`{"playing": true}`)
+	b.until("a wave that moves", func() error {
+		if still() {
+			return errors.New("nothing moves")
+		}
+		return nil
+	})
+	b.tell(`{"playing": false, "title": "A title that is too long for one key"}`)
+	b.until("a long title on all keys", func() error { return errors.Join(inked(1), inked(2), inked(3)) })
+	time.Sleep(2500 * time.Millisecond)
+	if still() {
+		t.Error("the long title does not run")
+	}
 	b.tell(fmt.Sprintf(`{"wallpaper": %q}`, b.wall("cover.png", 300, 100, png.Encode)))
 	b.key(6, color.RGBA{0, 106, 0, 255}) // the middle of the cover, darker
 	b.tap(7)
