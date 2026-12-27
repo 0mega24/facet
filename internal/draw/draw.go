@@ -137,6 +137,7 @@ func HasIcon(name string) bool {
 		_, err := os.Stat(name)
 		return err == nil
 	}
+	name = strings.TrimPrefix(name, "filled/")
 	table := lucideNames
 	brand, ok := strings.CutPrefix(name, "brand/")
 	if ok {
@@ -188,8 +189,8 @@ func (p *Painter) Tile(t *Tile, c *Palette) *image.RGBA {
 			k.ring(3, k.tint(t.Art, c))
 		}
 		if t.Icon != "" { // the picture shows through it
-			k.shadow(func(k canvas, dark color.RGBA) { k.icon(t.Icon, 28, 36, 36, dark) })
-			k.icon(t.Icon, 28, 36, 36, color.RGBA{0xa6, 0xa6, 0xa6, 0xa6})
+			k.shadow(func(k canvas, dark color.RGBA) { k.icon(t.Icon, 20, 36, 56, dark) })
+			k.icon(t.Icon, 20, 36, 56, color.RGBA{0x88, 0x88, 0x88, 0x88})
 		}
 		bare := *t
 		bare.Icon, bare.Label, look, t = "", "", Readout, &bare
@@ -327,6 +328,29 @@ func (k canvas) words(t *Tile, ink, quiet color.RGBA) {
 		k.text(t.Value, k.bold, 22, 36, 37, 68, ink)
 		k.text(t.Label, k.medium, 12.5, 36, 56, 68, quiet)
 	}
+}
+
+// filled puts an icon with all that its lines enclose.
+func (k canvas) filled(name string, size, x, y float64, c color.RGBA) {
+	mask := image.NewRGBA(k.out.Bounds())
+	canvas{k.Painter, mask, nil}.icon(name, size, x, y, color.RGBA{0xff, 0xff, 0xff, 0xff})
+	outside := make([]bool, k.size*k.size)
+	for next := []image.Point{{}}; len(next) > 0; {
+		p := next[len(next)-1]
+		next = next[:len(next)-1]
+		if !p.In(mask.Rect) || outside[p.Y*k.size+p.X] || mask.RGBAAt(p.X, p.Y).A > 0x80 {
+			continue
+		}
+		outside[p.Y*k.size+p.X] = true
+		next = append(next, p.Add(image.Pt(1, 0)), p.Add(image.Pt(-1, 0)), p.Add(image.Pt(0, 1)), p.Add(image.Pt(0, -1)))
+	}
+	for i, out := range outside {
+		edge := i < k.size || i >= len(outside)-k.size || outside[i-1] || outside[i+1] || outside[i-k.size] || outside[i+k.size]
+		if !out && !edge { // the edge stays smooth
+			mask.SetRGBA(i%k.size, i/k.size, color.RGBA{0xff, 0xff, 0xff, 0xff})
+		}
+	}
+	draw.DrawMask(k.out, k.out.Bounds(), image.NewUniform(c), image.Point{}, mask, image.Point{}, draw.Over)
 }
 
 // shadow puts a soft one under what show draws: small and large again is a blur.
@@ -602,6 +626,10 @@ func (k canvas) icon(name string, size, x, y float64, c color.RGBA) {
 			to := k.rect(x-size/2, y-size/2, size, size)
 			xdraw.CatmullRom.Scale(k.out, to, img, img.Bounds(), draw.Over, nil)
 		}
+		return
+	}
+	if name, ok := strings.CutPrefix(name, "filled/"); ok {
+		k.filled(name, size, x, y, c)
 		return
 	}
 	face, glyph := k.lucide, k.lucideAt[name]

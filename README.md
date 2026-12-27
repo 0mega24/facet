@@ -142,7 +142,7 @@ of four keys, and `@mine` is the key that opens the page `mine`. A page or key w
 | Setting | |
 |---|---|
 | `type` | `button`, `readout`, `slider`, `fader`, `graph` or `progress` |
-| `icon` | a Lucide name, `brand/<name>` of Simple Icons, or a PNG next to the file |
+| `icon` | a Lucide name, `filled/<name>` for one that is filled, `brand/<name>` of Simple Icons, or a PNG next to the file |
 | `label`, `value`, `badge`, `picture` | text with `{values}` in it; a readout can have some keys, such as `track:3`, and a long text runs through them |
 | `art` | a picture behind the icon, such as the cover of an album |
 | `tint` | a picture whose main color the key has, instead of that of the wallpaper |
