@@ -67,7 +67,10 @@ type Tile struct {
 	Value   string
 	Badge   string
 	Picture string // the path of a picture that fills the key
-	Big     bool   // the value fills the key
+	Art     string // the path of one behind the icon, without the label
+	Part    int    // of words or progress over some keys
+	Of      int
+	Big     bool // the value fills the key
 	Hold    float64
 	Edge    Edge
 	Shape   Shape
@@ -164,6 +167,15 @@ func (p *Painter) Tile(t *Tile, c *Palette) *image.RGBA {
 	if t.Behind.W > 0 { // readable on any picture, in the light theme too
 		ink = color.RGBA{0xff, 0xff, 0xff, 0xff}
 		quiet = ink
+	}
+	if t.Art != "" && t.Shape == Plain && look != Gray && k.cover(t.Art) {
+		k.box(0, 0, 72, 72, 11, color.RGBA{A: 0x78})
+		if look == On {
+			k.ring(3, c.Accent)
+		}
+		ink = color.RGBA{0xff, 0xff, 0xff, 0xff}
+		bare := *t
+		bare.Label, look, t = "", Readout, &bare
 	}
 	switch look {
 	case Button:
@@ -275,6 +287,8 @@ func (k canvas) words(t *Tile, ink, quiet color.RGBA) {
 		return
 	}
 	switch {
+	case t.Of > 1:
+		k.spread(t, ink, quiet)
 	case t.Big:
 		if t.Behind.W > 0 {
 			k.shadow(func(k canvas, dark color.RGBA) { k.text(t.Value, k.clock, 55, 36, 57, 68, dark) })
@@ -293,6 +307,102 @@ func (k canvas) words(t *Tile, ink, quiet color.RGBA) {
 	}
 }
 
+// spread puts the part of a wide text that is on this key: the value in one or two lines, and the label below. A word
+// is never half on one key and half on the next one, because there is a gap between them.
+func (k canvas) spread(t *Tile, ink, quiet color.RGBA) {
+	put := func(cells []string, rows int, face *typeface, size float64, c color.RGBA, lines ...float64) {
+		for row := range rows {
+			k.left(cells[row*t.Of+t.Part], face, size, lines[row], c)
+		}
+	}
+	size, rows := 23.0, 1
+	line := func(text string, least float64) (cells []string, ok bool) {
+		for size = 23; !ok && size > least; {
+			size--
+			cells, ok = k.flow(text, k.bold, size, t.Of, false)
+		}
+		return cells, ok
+	}
+	cells, ok := line(t.Value, 17)
+	if end := strings.IndexAny(t.Value, "([-"); !ok && end > 1 && t.Value[end-1] == ' ' { // "(feat. ...)" or "- Remastered"
+		cells, ok = line(t.Value[:end], 14)
+	}
+	for size = max(size, 16); !ok && size > 11; {
+		size--
+		rows = 2
+		cells, ok = k.flow(t.Value, k.bold, size, t.Of*rows, size <= 11)
+	}
+	below, _ := k.flow(t.Label, k.medium, 14, t.Of, true)
+	if rows == 1 {
+		put(cells, 1, k.bold, size, ink, 35)
+		put(below, 1, k.medium, 14, quiet, 56)
+		return
+	}
+	put(cells, 2, k.bold, size, ink, 22, 40)
+	put(below, 1, k.medium, 14, quiet, 61)
+}
+
+const spreadRoom = 66
+
+// flow gives each key the words that fit on it, and says if all do. With force, long words are cut in pieces and the
+// end of a text that is too long is left out.
+func (k canvas) flow(text string, face *typeface, size float64, keys int, force bool) ([]string, bool) {
+	cells := make([]string, keys)
+	fits := func(s string) bool { return k.wide(s, face, size) <= spreadRoom*k.u }
+	at := 0
+	words := strings.Fields(text)
+	for i := 0; i < len(words); i++ {
+		word := words[i]
+		switch next := strings.TrimSpace(cells[at] + " " + word); {
+		case fits(next):
+			cells[at] = next
+		case cells[at] == "" && !force:
+			return cells, false
+		case cells[at] == "":
+			full := []rune(word)
+			n := len(full)
+			for n > 1 && !fits(string(full[:n])) {
+				n--
+			}
+			cells[at], words[i] = string(full[:n]), string(full[n:])
+			if words[i] == "" {
+				break
+			}
+			fallthrough
+		default:
+			if at == keys-1 {
+				full := []rune(cells[at])
+				for len(full) > 0 && !fits(string(full)+"…") {
+					full = full[:len(full)-1]
+				}
+				cells[at] = strings.TrimRight(string(full), " .,-(") + "…"
+				return cells, false
+			}
+			at++
+			i-- // the same word again on the next key
+		}
+	}
+	return cells, true
+}
+
+func (k canvas) wide(s string, face *typeface, size float64) float64 {
+	f, err := face.at(size * k.u)
+	if err != nil {
+		return 0
+	}
+	return float64(font.MeasureString(f, s)) / 64
+}
+
+// left draws a line from the left edge.
+func (k canvas) left(s string, face *typeface, size, y float64, c color.RGBA) {
+	f, err := face.at(size * k.u)
+	if err != nil {
+		return
+	}
+	d := font.Drawer{Dst: k.out, Src: image.NewUniform(c), Face: f, Dot: fixed.Point26_6{X: fixed.Int26_6(3 * k.u * 64), Y: fixed.Int26_6(y * k.u * 64)}}
+	d.DrawString(s)
+}
+
 // shadow puts a soft one under what show draws: small and large again is a blur.
 func (k canvas) shadow(show func(canvas, color.RGBA)) {
 	sharp, small := image.NewRGBA(k.out.Bounds()), image.NewRGBA(image.Rect(0, 0, 14, 14))
@@ -309,11 +419,19 @@ func (k canvas) across(t *Tile, c *Palette) {
 	}
 	if t.First {
 		left = 4
-		k.text(t.Label, k.medium, 13, 38, 25, 64, c.Ink)
+		if t.Of > 0 { // the time at both ends
+			k.text(t.Label, k.bold, 17, 36, 26, 64, c.Ink)
+		} else {
+			k.text(t.Label, k.medium, 13, 38, 25, 64, c.Ink)
+		}
 	}
 	if t.Last {
 		right = 68
-		k.text(t.Value, k.bold, 19, 36, 27, 64, c.Ink)
+		if t.Of > 0 {
+			k.text(t.Value, k.bold, 17, 36, 26, 64, c.Ink)
+		} else {
+			k.text(t.Value, k.bold, 19, 36, 27, 64, c.Ink)
+		}
 	}
 	if !t.First && !t.Last {
 		k.icon(t.Icon, 22, 36, 20, c.Muted)

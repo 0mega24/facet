@@ -21,7 +21,7 @@ type place struct {
 }
 
 func (p *place) readout() bool {
-	return p.Key.Type == "readout" || p.Key.Type == "graph" || p.look.Look == "readout" || p.look.Look == "big"
+	return p.Key.Type == "readout" || p.Key.Type == "graph" || p.Key.Type == "progress" || p.look.Look == "readout" || p.look.Look == "big"
 }
 
 // lay gives the keys of the device: the left column, the page, and what a larger deck has room for.
@@ -141,6 +141,7 @@ func (a *App) tile(index int, p *place, now time.Time) draw.Tile {
 	say := func(text string) string { return config.Fill(text, v, nil) }
 	t := draw.Tile{
 		Icon: say(p.look.Icon), Label: say(p.look.Label), Badge: say(p.look.Badge), Picture: say(p.look.Picture),
+		Art: say(p.look.Art),
 		Big: p.look.Look == "big",
 	}
 	t.Look = map[string]draw.Look{
@@ -203,8 +204,17 @@ func (a *App) tile(index int, p *place, now time.Time) draw.Tile {
 				t.Graph[i] = h[at]
 			}
 		}
+	case "progress":
+		at, _ := config.Number(v.Value(p.Key.Level))
+		whole, _ := config.Number(v.Value(p.Key.Whole))
+		t.Shape, t.First, t.Last = draw.Across, p.Part == 0, p.Part == p.Of-1
+		t.Fill, t.Of = part(at/max(whole, 1), p.Part, p.Of), p.Of
+		t.Value = say(p.look.Value)
 	default:
 		t.Value = say(p.look.Value)
+		if p.Key.From == "" {
+			t.Part, t.Of = p.Part, p.Of
+		}
 	}
 	if h := a.pressed[index]; h != nil && h.hold != "" && !h.done {
 		t.Hold = math.Round(20*float64(now.Sub(h.since))/float64(holdTime)) / 20

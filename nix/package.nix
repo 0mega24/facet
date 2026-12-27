@@ -4,6 +4,7 @@
   makeWrapper,
   playerctl,
   pulseaudio,
+  wl-clipboard,
   wtype,
   xdg-utils,
 }:
@@ -33,6 +34,7 @@ buildGoLatestModule {
       lib.makeBinPath [
         playerctl
         pulseaudio
+        wl-clipboard
         wtype
         xdg-utils
       ]
