@@ -9,7 +9,6 @@ import (
 	xdraw "golang.org/x/image/draw"
 	"golang.org/x/image/font"
 	"golang.org/x/image/math/fixed"
-	"golang.org/x/image/vector"
 )
 
 // The parts of a text over some keys, in 72 parts of a key.
@@ -63,41 +62,38 @@ func (p *Painter) wide(s string, face *typeface, size float64) float64 {
 	return float64(font.MeasureString(f, s)) / 64
 }
 
-// progress is a thin line over some keys. The part that has played is a wave that moves while it plays.
+// progress is a row of dots over some keys, with a light under the part that has played. Where it is now, small bars
+// dance while it plays.
 func (k canvas) progress(t *Tile, c *Palette) {
-	const middle, thick, high, long, space = 50, 3, 1.8, 36, 28
-	ink := c.Ink
+	const pitch, middle, low = 8, 65, 67.2
 	switch t.Part {
 	case 0:
-		k.text(t.Label, k.bold, 17, 36, 27, 64, ink)
+		k.text(t.Label, k.bold, 19, 36, 38, 66, c.Ink)
 	case t.Of - 1:
-		k.text(t.Value, k.bold, 17, 36, 27, 64, ink)
+		k.text(t.Value, k.bold, 19, 36, 38, 66, c.Ink)
 	}
 	from, whole := float64(t.Part*72), float64(t.Of*72)
-	head := 6 + (whole-12)*min(max(t.Fill, 0), 1)
-	k.box(head-from, middle-1.5, whole-4-head, 3, 1.5, mix(c.Raised, c.Ink, .25))
-
-	r := vector.NewRasterizer(k.size, k.size)
-	at := func(x float64) float64 {
-		calm := min(1, max(x-4, 0)/12, max(head-x, 0)/12) // flat at both ends
-		return middle + high*t.Wave*calm*math.Sin(2*math.Pi*((x+float64(t.Part*space))/long-t.Phase))
-	}
-	left, right := max(from-2, 4), min(from+74, head)
-	if right > left {
-		put := func(to func(x, y float32), x, y float64) { to(float32((x-from)*k.u), float32(y*k.u)) }
-		put(r.MoveTo, left, at(left)-thick/2)
-		for x := left; x < right; x++ {
-			put(r.LineTo, x, at(x)-thick/2)
+	head := 10 + (whole-20)*min(max(t.Fill, 0), 1) - from
+	lit := k.rect(0, 40, max(min(head, 72), 0), 32)
+	for y := lit.Min.Y; y < lit.Max.Y; y++ {
+		for x := lit.Min.X; x < lit.Max.X; x++ {
+			much := (float64(y)/k.u - 40) / 32 * min((head-float64(x)/k.u)/20, 1) * (.2 + .25*t.Dance)
+			k.out.SetRGBA(x, y, mix(k.out.RGBAAt(x, y), c.Accent, max(much, 0)))
 		}
-		put(r.LineTo, right, at(right)-thick/2)
-		for x := right; x > left; x-- {
-			put(r.LineTo, x, at(x)+thick/2)
-		}
-		put(r.LineTo, left, at(left)+thick/2)
-		r.ClosePath()
-		r.Draw(k.out, k.out.Bounds(), image.NewUniform(c.Accent), image.Point{})
 	}
-	k.box(head-from-5.5, middle-5.5, 11, 11, 5.5, ink)
+	for x := pitch / 2.; x < 72; x += pitch {
+		dot := c.Accent
+		if x > head {
+			dot = mix(c.Raised, c.Ink, .3)
+		}
+		if math.Abs(x-head) > 11 {
+			k.box(x-2.2, middle-2.2, 4.4, 4.4, 2.2, dot)
+		}
+	}
+	for i, bar := range t.Bars {
+		high := 4.4 + 13*t.Dance*bar
+		k.box(head-8.6+float64(i)*4.7, low-high, 3.1, high, 1.5, c.Ink)
+	}
 }
 
 // tint is the main color of a picture such as a cover, or the accent without one.

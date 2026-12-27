@@ -7,7 +7,7 @@ let
         nativeBuildInputs = [ pkgs.ffmpeg-headless ];
       }
       ''
-        ffmpeg -f lavfi -i anullsrc -t 600 -metadata title="A Long Song" -metadata artist="The Testers" -c:a libvorbis song.ogg
+        ffmpeg -f lavfi -i "aevalsrc=0.2*sin(2*PI*90*t)*abs(sin(3*t))+0.1*sin(2*PI*1000*t)*abs(sin(2*t)):d=600" -metadata title="A Long Song" -metadata artist="The Testers" -c:a libvorbis song.ogg
         mv song.ogg $out
       '';
 in
@@ -115,10 +115,14 @@ pkgs.testers.runNixOSTest {
         fake("tap 2")
         page("media")
         until("it plays", lambda: values()["other"].get("playing"))
-        shot("media")
+        until("facet hears it", lambda: "11025Hz" in user("pactl list short source-outputs"))
+        assert not values()["audio"]["listener"], "facet counts as an app that hears the mic"
+        for i in range(4):
+            shot(f"media{i}")
         fake("tap 7")
         until("it pauses", lambda: "Paused" in user("playerctl status"))
         until("facet knows", lambda: not values()["other"]["playing"])
+        until("facet stops to listen", lambda: "11025Hz" not in user("pactl list short source-outputs"))
         before = float(user("playerctl position"))
         fake("tap 8")
         until("10 seconds on", lambda: float(user("playerctl position")) >= before + 9)

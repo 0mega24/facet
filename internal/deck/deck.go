@@ -30,7 +30,7 @@ const (
 	frame      = 25 * time.Millisecond
 	driftRate  = 250 * time.Millisecond
 	moveRate   = 50 * time.Millisecond
-	waveTime   = 6000 // milliseconds for one wave
+	danceTime  = 6000 // milliseconds for a round of the bars
 )
 
 // App is the running program.
@@ -75,6 +75,8 @@ type App struct {
 	walls     map[string]change // by the text of the setting
 	texts     map[string]running
 	plays     map[string]playing
+	hear      string // the app that the page listens to
+	ear       *source.Ear
 	moving    bool // a picture of the page never stands still
 	puts      []put
 	teach     teacher
@@ -100,6 +102,7 @@ type playing struct {
 	since  time.Time
 	on     bool
 	turned time.Time
+	bars   [4]float64
 }
 
 type shown struct {
@@ -209,6 +212,7 @@ func (a *App) Run(ctx context.Context) {
 		now := time.Now()
 		again := a.advance(now)
 		a.render(now)
+		a.listen(ctx)
 		for _, w := range a.walls {
 			if w.from != "" && now.Sub(w.since) < wallTime+frame { // the last frame has only the new one
 				again = min(again, frame)
@@ -243,6 +247,21 @@ func (a *App) Run(ctx context.Context) {
 			return
 		}
 		timer.Stop()
+	}
+}
+
+// listen hears the app that the page shows, and only while it shows it.
+func (a *App) listen(ctx context.Context) {
+	app := a.hear
+	if a.dev == nil || a.light <= 0 {
+		app = ""
+	}
+	if a.ear != nil && a.ear.App != app {
+		a.ear.Stop()
+		a.ear = nil
+	}
+	if a.ear == nil && app != "" {
+		a.ear = source.Listen(ctx, app)
 	}
 }
 

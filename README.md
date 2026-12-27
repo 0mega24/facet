@@ -152,7 +152,8 @@ of four keys, and `@mine` is the key that opens the page `mine`. A page or key w
 | `states` | `[{ when = "audio.mic_muted", icon = "mic-off", label = "Muted", look = "red" }]`: the first that is true changes the key |
 | `from` | a list, such as `audio.apps`: one key for each item, with `{item.name}` |
 | `set` | slider and fader: the action with `{to}` |
-| `level`, `whole` | progress: the values of the line, with `label` at its start and `value` at its end; while `on` is true it is a wave that moves |
+| `level`, `whole` | progress: the values of the line, with `label` at its start and `value` at its end; while `on` is true, small bars dance where it is |
+| `hear` | progress: the app whose sound moves the bars, from low to high; facet hears only that app, only while the key shows |
 | `confirm` | a press shows a check mark |
 | `repeat` | a hold presses again and again |
 | `guest` | a condition: the key stands on Home while it is true |

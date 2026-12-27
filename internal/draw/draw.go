@@ -76,10 +76,10 @@ type Tile struct {
 	Hold    float64
 	Edge    Edge
 	Shape   Shape
-	Fill    float64 // of this key's part of the bar or fader, or of the whole progress
-	Run     float64 // seconds since a long text began to run
-	Phase   float64 // where the wave of a progress is
-	Wave    float64 // how high it is
+	Fill    float64    // of this key's part of the bar or fader, or of the whole progress
+	Run     float64    // seconds since a long text began to run
+	Bars    [4]float64 // of the place where a progress is
+	Dance   float64    // how much they show
 	First   bool
 	Last    bool
 	Graph   [Samples]uint8
