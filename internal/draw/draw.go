@@ -75,7 +75,8 @@ type Tile struct {
 	First   bool
 	Last    bool
 	Graph   [Samples]uint8
-	Behind  Slice
+	Behind  Slice // sharp, instead of the background
+	Under   Slice // its soft colors make the background of a button
 }
 
 // Slice is what an empty key or a readout shows of a picture that runs behind all keys.
@@ -96,15 +97,14 @@ type Painter struct {
 	lucideAt     map[string]rune
 	brandAt      map[string]rune
 	pictures     map[string]image.Image
-	behind       Slice       // X and Y are 0
-	wall         *image.RGBA // of behind; nil when it cannot be read
+	walls        map[wall]*image.RGBA // nil for one that cannot be read
 }
 
 // NewPainter loads the fonts.
 func NewPainter(size int) (*Painter, error) {
 	p := &Painter{
 		size: size, u: float64(size) / 72,
-		lucideAt: glyphs(lucideNames), brandAt: glyphs(brandNames), pictures: map[string]image.Image{},
+		lucideAt: glyphs(lucideNames), brandAt: glyphs(brandNames), pictures: map[string]image.Image{}, walls: map[wall]*image.RGBA{},
 	}
 	for data, to := range map[*[]byte]**typeface{
 		&lucideFont: &p.lucide, &brandFont: &p.brand, &mediumFont: &p.medium, &boldFont: &p.bold, &clockFont: &p.clock,
@@ -145,24 +145,26 @@ func (p *Painter) Tile(t *Tile, c *Palette) *image.RGBA {
 	} else {
 		draw.Draw(k.out, k.out.Bounds(), image.Black, image.Point{}, draw.Src)
 	}
+	look := t.Look
+	if t.Shape != Plain {
+		look = Readout
+	}
+	if t.Shape != Up && (look == Readout || look == Gray) {
+		c = c.onBlack()
+	}
 	ink, quiet := c.Ink, c.Muted
 	if t.Behind.W > 0 { // readable on any picture, in the light theme too
 		ink = color.RGBA{0xff, 0xff, 0xff, 0xff}
 		quiet = ink
 	}
-	look := t.Look
-	if t.Shape != Plain {
-		look = Readout
-	}
 	switch look {
 	case Button:
-		k.box(0, 0, 72, 72, 11, c.Raised)
-		quiet = c.Ink
+		ink, quiet = k.raised(t.Under, c), c.Ink
 	case On:
 		k.box(0, 0, 72, 72, 11, c.Accent)
 		ink, quiet = c.OnAccent, c.OnAccent
 	case Place:
-		k.box(0, 0, 72, 72, 11, c.Raised)
+		ink = k.raised(t.Under, c)
 		k.box(26, 61, 20, 3, 1.5, c.Accent)
 		quiet = c.Ink
 	case Yellow:
@@ -287,10 +289,10 @@ func (k canvas) bar(left, right float64, first, last bool, c color.RGBA) {
 }
 
 func (k canvas) up(t *Tile, c *Palette) {
-	k.box(0, 0, 72, 72, 11, c.Raised)
+	ink := k.raised(t.Under, c)
 	k.clipped(0, 72*(1-t.Fill), 72, 72*t.Fill, mix(c.Raised, c.Accent, .45))
 	if t.First {
-		k.icon(t.Icon, 30, 36, 28, c.Ink)
+		k.icon(t.Icon, 30, 36, 28, ink)
 		k.text(t.Label, k.medium, 13, 36, 61, 66, c.Ink)
 	} else {
 		k.text(t.Value, k.bold, 20, 36, 43, 66, c.Ink)
@@ -374,27 +376,104 @@ func decode(path string) (image.Image, error) {
 	return img, nil
 }
 
+// wall is a picture at the size of the whole deck.
+type wall struct {
+	path string
+	w, h int
+	soft bool
+}
+
+// wall cuts and scales a picture once. It is large, so only the small ones stay.
+func (p *Painter) wall(s Slice, soft bool) *image.RGBA {
+	name := wall{s.Path, s.W, s.H, soft}
+	if img, ok := p.walls[name]; ok {
+		return img
+	}
+	if len(p.walls) >= 4 {
+		clear(p.walls)
+	}
+	p.walls[name] = nil
+	from, err := decode(s.Path)
+	if err != nil {
+		return nil
+	}
+	b := from.Bounds()
+	scale := min(float64(b.Dx())/float64(s.W), float64(b.Dy())/float64(s.H))
+	w, h := int(float64(s.W)*scale), int(float64(s.H)*scale)
+	cut := image.Rect(0, 0, w, h).Add(b.Min).Add(image.Pt((b.Dx()-w)/2, (b.Dy()-h)/2))
+	img := image.NewRGBA(image.Rect(0, 0, s.W, s.H))
+	draw.Draw(img, img.Bounds(), image.Black, image.Point{}, draw.Src)
+	if soft { // small and large again is a blur
+		few := image.NewRGBA(image.Rect(0, 0, 14, max(14*s.H/s.W, 1)))
+		draw.Draw(few, few.Bounds(), image.Black, image.Point{}, draw.Src)
+		xdraw.CatmullRom.Scale(few, few.Bounds(), from, cut, draw.Over, nil)
+		from, cut = few, few.Bounds()
+	}
+	xdraw.CatmullRom.Scale(img, img.Bounds(), from, cut, draw.Over, nil)
+	p.walls[name] = img
+	return img
+}
+
 // slice fills the key with its part of the picture, or with the accent when there is none to read, such as a video.
 func (k canvas) slice(s Slice, c *Palette) {
-	at := image.Pt(s.X, s.Y)
-	s.X, s.Y = 0, 0
-	if s != k.behind {
-		k.behind, k.wall = s, nil
-		if from, err := decode(s.Path); err == nil { // a wallpaper is large: only the small one stays
-			b := from.Bounds()
-			scale := min(float64(b.Dx())/float64(s.W), float64(b.Dy())/float64(s.H))
-			w, h := int(float64(s.W)*scale), int(float64(s.H)*scale)
-			cut := image.Rect(0, 0, w, h).Add(b.Min).Add(image.Pt((b.Dx()-w)/2, (b.Dy()-h)/2))
-			k.wall = image.NewRGBA(image.Rect(0, 0, s.W, s.H))
-			draw.Draw(k.wall, k.wall.Bounds(), image.Black, image.Point{}, draw.Src)
-			xdraw.CatmullRom.Scale(k.wall, k.wall.Bounds(), from, cut, draw.Over, nil)
-		}
-	}
-	if k.wall == nil {
+	img := k.wall(s, false)
+	if img == nil {
 		draw.Draw(k.out, k.out.Bounds(), image.NewUniform(c.Accent), image.Point{}, draw.Src)
 		return
 	}
-	draw.Draw(k.out, k.out.Bounds(), k.wall, at, draw.Src)
+	draw.Draw(k.out, k.out.Bounds(), img, image.Pt(s.X, s.Y), draw.Src)
+}
+
+// raised is the background of a button: the soft colors of its place, pale and near the background of the theme. It
+// gives the color of the icon.
+func (k canvas) raised(s Slice, c *Palette) color.RGBA {
+	if s.W == 0 || k.wall(s, true) == nil {
+		k.box(0, 0, 72, 72, 11, c.Raised)
+		return c.Ink
+	}
+	img := k.wall(s, true)
+	part := image.NewRGBA(k.out.Bounds())
+	for y := range k.size {
+		for x := range k.size {
+			p := img.RGBAAt(s.X+x, s.Y+y)
+			gray := uint8((299*int(p.R) + 587*int(p.G) + 114*int(p.B)) / 1000)
+			part.SetRGBA(x, y, mix(mix(p, color.RGBA{gray, gray, gray, 0xff}, .35), c.Raised, .6))
+		}
+	}
+	mask := canvas{k.Painter, image.NewRGBA(k.out.Bounds())}
+	mask.box(0, 0, 72, 72, 11, color.RGBA{0xff, 0xff, 0xff, 0xff})
+	draw.DrawMask(k.out, k.out.Bounds(), part, image.Point{}, mask.out, image.Point{}, draw.Over)
+	return k.strongest(s, c)
+}
+
+// strongest is the main color of a place, light enough for the dark theme and dark enough for the light one. A place
+// without a color has the accent.
+func (k canvas) strongest(s Slice, c *Palette) color.RGBA {
+	img := k.wall(s, false)
+	var sum [3]float64
+	var all float64
+	for y := 0; y < k.size; y += 3 {
+		for x := 0; x < k.size; x += 3 {
+			p := img.RGBAAt(s.X+x, s.Y+y)
+			chroma := float64(max(p.R, p.G, p.B) - min(p.R, p.G, p.B))
+			weight := chroma * chroma
+			all += weight
+			for i, v := range []uint8{p.R, p.G, p.B} {
+				sum[i] += weight * float64(v)
+			}
+		}
+	}
+	found := c.Accent
+	if n := float64((k.size + 2) / 3); all/(n*n) > 30*30 {
+		found = color.RGBA{uint8(sum[0] / all), uint8(sum[1] / all), uint8(sum[2] / all), 0xff}
+	}
+	top := float64(max(found.R, found.G, found.B, 1))
+	bright, toward := 240.0, .22
+	if c.light() {
+		bright, toward = 150, .15
+	}
+	full := func(v uint8) uint8 { return uint8(float64(v) * bright / top) }
+	return mix(color.RGBA{full(found.R), full(found.G), full(found.B), 0xff}, c.Ink, toward)
 }
 
 // icon draws an icon around a center.
@@ -511,6 +590,7 @@ func (p *Painter) Zone(z *Zone, w, h int, c *Palette) *image.RGBA {
 	out := image.NewRGBA(image.Rect(0, 0, w, h))
 	k := canvas{p, out}
 	draw.Draw(out, out.Bounds(), image.Black, image.Point{}, draw.Src)
+	c = c.onBlack()
 	ink, quiet := c.Ink, c.Muted
 	fw, fh := float64(w), float64(h)
 	if z.Yellow {

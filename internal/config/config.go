@@ -46,6 +46,8 @@ type Config struct {
 type Theme struct {
 	From   string            `toml:"from"`   // a value that is a table of colors, such as "lattice.palette"
 	Colors map[string]string `toml:"colors"` // colors that stay
+	// The path of a picture, such as the wallpaper: each key has the soft colors of its place on it.
+	Picture string `toml:"picture"`
 }
 
 // Desktop is the source that knows the screen: it gives app, private, fullscreen, locked and awake, and it takes
@@ -240,7 +242,7 @@ func (c *Config) add(f file, dir string, from map[string]file) error {
 		}
 		return fmt.Errorf("%s: %w", f.path, err)
 	}
-	if next.Theme.From != "" || next.Theme.Colors != nil {
+	if next.Theme.From != "" || next.Theme.Colors != nil || next.Theme.Picture != "" {
 		c.Theme = next.Theme
 	}
 	if next.Desktop.Source != "" || next.Desktop.Ignore != nil {

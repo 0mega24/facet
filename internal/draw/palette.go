@@ -67,6 +67,18 @@ func parse(text string, under color.RGBA) (color.RGBA, error) {
 	return mix(under, c, float64(alpha)/255), nil
 }
 
+func (p *Palette) light() bool { return p.Ink.G < 0x80 }
+
+// onBlack is the palette for a key without a background: a light theme has dark words.
+func (p *Palette) onBlack() *Palette {
+	if !p.light() {
+		return p
+	}
+	usual, dark := DefaultPalette(), *p
+	dark.Ink, dark.Muted, dark.Raised, dark.Border = usual.Ink, usual.Muted, usual.Raised, usual.Border
+	return &dark
+}
+
 // Mix is the palette on its way to another one.
 func (p Palette) Mix(to Palette, t float64) Palette {
 	return Palette{

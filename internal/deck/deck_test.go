@@ -29,6 +29,7 @@ ignore = ["browser"]
 
 [theme]
 from = "desk.colors"
+picture = "{desk.tint}"
 
 [deck]
 left = ["home", "mic", "inbox"]
@@ -416,6 +417,26 @@ func TestWallpaper(t *testing.T) {
 	b.tap(11)
 	b.page("home")
 	b.hears("")
+}
+
+func TestTheme(t *testing.T) {
+	t.Parallel()
+	b := start(t, "mk2", awake)
+	b.page("home")
+	b.key(5, raised) // there is no picture yet
+	b.tell(fmt.Sprintf(`{"tint": %q}`, b.wall("tint.png", 504, 288, png.Encode)))
+	b.key(5, color.RGBA{89, 37, 37, 255}) // the red of its place, pale and near the background
+
+	b.tell(`{"colors": {"foreground": "#101010", "background": "#f0f0f0", "raised": "#e0e0e0"}}`)
+	b.until("light words on the black of the clock", func() error {
+		picture := b.deck().KeyPicture(0)
+		for i := range 72 * 72 {
+			if picture.RGBAAt(i%72, i/72).G > 200 {
+				return nil
+			}
+		}
+		return errors.New("there are none")
+	})
 }
 
 func TestSaver(t *testing.T) {
