@@ -27,7 +27,7 @@ const (
 	Empty   Look = iota
 	Button       // raised, neutral
 	On           // the accent
-	Place        // a tab on top: it opens a page
+	Place        // a line under the word: it opens a page
 	Readout      // text on black
 	Yellow       // something waits
 	Red          // muted, recording or live
@@ -162,8 +162,8 @@ func (p *Painter) Tile(t *Tile, c *Palette) *image.RGBA {
 		k.box(0, 0, 72, 72, 11, c.Accent)
 		ink, quiet = c.OnAccent, c.OnAccent
 	case Place:
-		k.box(0, 0, 34, 24, 7, c.Accent)
-		k.box(0, 6, 72, 66, 11, mix(c.Background, c.Chosen, .75))
+		k.box(0, 0, 72, 72, 11, c.Raised)
+		k.box(26, 61, 20, 3, 1.5, c.Accent)
 		quiet = c.Ink
 	case Yellow:
 		k.box(0, 0, 72, 72, 11, c.Yellow)
@@ -194,8 +194,8 @@ func (p *Painter) Tile(t *Tile, c *Palette) *image.RGBA {
 		if t.Look == On || t.Look == Yellow || t.Look == Red {
 			fill, on = ink, map[Look]color.RGBA{On: c.Accent, Yellow: c.Yellow, Red: c.Red}[t.Look]
 		}
-		k.box(48, 3, 21, 21, 10.5, fill)
-		k.text(t.Badge, p.bold, 13, 58.5, 18.2, 18, on)
+		k.box(45, 5, 21, 21, 10.5, fill)
+		k.text(t.Badge, p.bold, 13, 55.5, 20.2, 17, on)
 	}
 	if t.Hold > 0 {
 		k.box(8, 66, 56, 4, 2, mix(c.Background, ink, .3))
@@ -223,10 +223,6 @@ func (k canvas) words(t *Tile, ink, quiet color.RGBA) {
 	if t.Picture != "" && k.cover(t.Picture) {
 		return
 	}
-	down := 0.0
-	if t.Look == Place {
-		down = 3
-	}
 	switch {
 	case t.Big:
 		if t.Behind.W > 0 {
@@ -234,10 +230,10 @@ func (k canvas) words(t *Tile, ink, quiet color.RGBA) {
 		}
 		k.text(t.Value, k.clock, 55, 36, 55, 68, ink)
 	case t.Icon != "" && t.Label == "" && t.Value == "":
-		k.icon(t.Icon, 38, 36, 36+down, ink)
+		k.icon(t.Icon, 38, 36, 36, ink)
 	case t.Icon != "":
-		k.icon(t.Icon, 32, 36, 27+down, ink)
-		k.text(t.Label, k.medium, 13, 36, 61, 66, quiet)
+		k.icon(t.Icon, 31, 36, 25, ink)
+		k.text(t.Label, k.medium, 13, 36, 57, 62, quiet)
 	case t.Label == "":
 		k.text(t.Value, k.bold, 22, 36, 44, 68, ink)
 	default:
