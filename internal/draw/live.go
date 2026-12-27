@@ -18,9 +18,11 @@ const (
 	leastSize = 14.5
 	underSize = 14.5
 	runSpeed  = 18. // in a second
-	runRest   = 3.  // seconds at the start of each round
 	runSpace  = 48
 )
+
+// RunRest is how many seconds a long text rests at the start of each round. The tests have less.
+var RunRest = 3.
 
 // Runs says if a text over some keys is too long for one key, so that it runs through them.
 func (p *Painter) Runs(value, label string) bool {
@@ -42,7 +44,7 @@ func (k canvas) spread(t *Tile, ink, quiet color.RGBA) {
 			return
 		}
 		round := max(k.wide(text, face, size)/k.u+runSpace, float64(t.Of*72)) // never twice at a time from the start
-		at := max(math.Mod(t.Run, runRest+round/runSpeed)-runRest, 0) * runSpeed
+		at := max(math.Mod(t.Run, RunRest+round/runSpeed)-RunRest, 0) * runSpeed
 		for _, x := range []float64{4 - at, 4 - at + round} {
 			d := font.Drawer{Dst: k.out, Src: image.NewUniform(c), Face: f, Dot: fixed.Point26_6{
 				X: fixed.Int26_6((x - float64(t.Part*72)) * k.u * 64), Y: fixed.Int26_6(y * k.u * 64),

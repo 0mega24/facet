@@ -4,7 +4,9 @@ Pages of keys on an Elgato Stream Deck. Go, Linux hidraw, no cgo. README.md is t
 Status: new; tested on fake decks (`internal/fakedeck`), see the README note.
 
 ## Build and test
-- `make check` is the merge gate; `make test deck` is the VM test (needs KVM, about 40 s).
+- `make check` is the merge gate; `make test deck` is the VM test (needs KVM, about 40 s; for sources, USB and the package).
+- A change of looks (draw, colors, sizes, speeds): draw the page, run `make test RUN=TestSong`, and show it with `make live`.
+  Collect such changes in one pull request; `make check` once at its end. No VM test, no desktop test.
 - See a change: `go run ./cmd/facet preview --values examples/values.json -c examples/config.toml DIR`, then look at the
   pictures. `facet sim` is a deck in the browser; its keys run real commands.
 - After a go.mod change: `make tidy`, then the new `vendorHash` in nix/package.nix (`nix build` prints it).

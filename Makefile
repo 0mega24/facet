@@ -10,7 +10,7 @@ MAKEFLAGS += --warn-undefined-variables --no-builtin-rules --no-print-directory
 # Every build and test runs at low CPU and IO priority, so the desktop stays usable while
 # worktrees build. LOWPRIO=0 turns it off (benchmarks).
 LOWPRIO ?= 1
-ifeq ($(LOWPRIO),1)
+ifeq ($(LOWPRIO)$(filter live,$(MAKECMDGOALS)),1)
 $(shell renice -n 19 -p $$PPID >/dev/null 2>&1; ionice -c 3 -p $$PPID >/dev/null 2>&1)
 endif
 # Use the dev shell when not in it already.
@@ -40,12 +40,16 @@ help: ## Show this help
 	  /^[a-z0-9\/]+:.*?## / {sub("/", " ", $$1); printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}' $(MAKEFILE_LIST)
 
 ##@ Build
-.PHONY: build run clean
+.PHONY: build run live clean
 build: ## Build bin/facet and bin/fakedeck
 	$(DEV) go build -trimpath -o bin/ ./cmd/...
 
 run: ## Run facet with ARGS, for example ARGS=sim
 	$(DEV) go run ./cmd/facet $(ARGS)
+
+live: ## Run this checkout on your real deck in place of the service, until Ctrl+C
+	$(DEV) go build -trimpath -o bin/ ./cmd/facet
+	trap 'systemctl --user start facet' EXIT; systemctl --user stop facet; bin/facet $(ARGS)
 
 clean: ## Remove build output
 	rm -rf bin result result-*
