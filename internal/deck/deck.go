@@ -30,7 +30,7 @@ const (
 	frame      = 25 * time.Millisecond
 	driftRate  = 250 * time.Millisecond
 	moveRate   = 50 * time.Millisecond
-	waveTime   = 1600 // milliseconds for one wave
+	waveTime   = 6000 // milliseconds for one wave
 )
 
 // App is the running program.

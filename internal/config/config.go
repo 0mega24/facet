@@ -129,7 +129,8 @@ type Look struct {
 	Label   string `toml:"label"`
 	Value   string `toml:"value"`
 	Picture string `toml:"picture"`
-	Art     string `toml:"art"` // the path of a picture behind the icon
+	Art     string `toml:"art"`  // the path of a picture behind the icon
+	Tint    string `toml:"tint"` // the path of a picture that gives the key its color
 	Badge   string `toml:"badge"`
 	Look    string `toml:"look"` // on, yellow, red, gray, readout, big
 	Press   string `toml:"press"`
@@ -152,6 +153,7 @@ func (l Look) With(o *Look) Look {
 		{&l.Value, &o.Value},
 		{&l.Picture, &o.Picture},
 		{&l.Art, &o.Art},
+		{&l.Tint, &o.Tint},
 		{&l.Badge, &o.Badge},
 		{&l.Look, &o.Look},
 		{&l.Press, &o.Press},

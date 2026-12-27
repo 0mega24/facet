@@ -68,7 +68,8 @@ type Tile struct {
 	Value   string
 	Badge   string
 	Picture string // the path of a picture that fills the key
-	Art     string // the path of one behind the icon, without the label; it colors a progress
+	Art     string // the path of one behind the icon, without the label
+	Tint    string // the path of one that gives the accent and the color of the icon
 	Part    int    // of words or progress over some keys
 	Of      int
 	Big     bool // the value fills the key
@@ -160,6 +161,13 @@ func (p *Painter) Tile(t *Tile, c *Palette) *image.RGBA {
 	if t.Look == Empty {
 		return k.out
 	}
+	if t.Tint != "" {
+		own := *c
+		if own.Accent = k.tint(t.Tint, c); own.Accent != c.Accent {
+			own.OnAccent = c.Background
+		}
+		c = &own
+	}
 	look := t.Look
 	if t.Shape != Plain {
 		look = Readout
@@ -176,17 +184,22 @@ func (p *Painter) Tile(t *Tile, c *Palette) *image.RGBA {
 		quiet = ink
 	}
 	if t.Art != "" && t.Shape == Plain && look != Gray && k.cover(t.Art) {
-		k.box(0, 0, 72, 72, 11, color.RGBA{A: 0x78})
 		if look == On {
 			k.ring(3, k.tint(t.Art, c))
 		}
-		ink = color.RGBA{0xff, 0xff, 0xff, 0xff}
+		if t.Icon != "" { // the picture shows through it
+			k.shadow(func(k canvas, dark color.RGBA) { k.icon(t.Icon, 28, 36, 36, dark) })
+			k.icon(t.Icon, 28, 36, 36, color.RGBA{0xa6, 0xa6, 0xa6, 0xa6})
+		}
 		bare := *t
-		bare.Label, look, t = "", Readout, &bare
+		bare.Icon, bare.Label, look, t = "", "", Readout, &bare
 	}
 	switch look {
 	case Button:
 		ink, quiet = k.raised(t.Under, c), c.Ink
+		if t.Tint != "" {
+			ink = c.Accent
+		}
 	case Place:
 		ink = k.raised(t.Under, c)
 		k.box(26, 61, 20, 3, 1.5, c.Accent)
