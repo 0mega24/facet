@@ -144,7 +144,6 @@ of four keys, and `@mine` is the key that opens the page `mine`. A page or key w
 | `type` | `button`, `readout`, `slider`, `fader`, `graph` or `progress` |
 | `icon` | a Lucide name, `filled/<name>` for one that is filled, `brand/<name>` of Simple Icons, or a PNG next to the file |
 | `label`, `value`, `badge`, `picture` | text with `{values}` in it; a readout can have some keys, such as `track:3`, and a long text runs through them |
-| `art` | a picture behind the icon, such as the cover of an album |
 | `tint` | a picture whose main color the key has, instead of that of the wallpaper |
 | `press`, `hold` | actions; a hold is 0.6 s |
 | `on` | a condition: the key has the accent; a long text of a readout runs only while it is true |
@@ -201,6 +200,9 @@ picture = "~/Pictures/wallpaper.jpg"   # JPEG, PNG or WebP; or a value, such as 
 
 `@backdrop` turns the whole deck into a window on the picture, with a clock on it; leave out `rows` for the picture alone. Any key brings the keys back. As the `saver`, the page
 takes over a locked deck after 10 seconds, as dark as the page `locked`, and the picture drifts slowly; a press shows the page `locked` again.
+
+A page with `art = "{music.cover}"` has that picture behind the first three keys of its first three rows, faded at the edges.
+Buttons on it are only an icon.
 
 ## Sources
 

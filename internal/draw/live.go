@@ -68,11 +68,15 @@ func (p *Painter) wide(s string, face *typeface, size float64) float64 {
 // dance while it plays.
 func (k canvas) progress(t *Tile, c *Palette) {
 	const pitch, middle, low = 8, 65, 67.2
-	switch t.Part {
-	case 0:
-		k.text(t.Label, k.bold, 19, 36, 38, 66, c.Ink)
-	case t.Of - 1:
-		k.text(t.Value, k.bold, 19, 36, 38, 66, c.Ink)
+	time := t.Label
+	if t.Part > 0 {
+		time = t.Value
+	}
+	if t.Part == 0 || t.Part == t.Of-1 {
+		if t.Over.W > 0 {
+			k.shadow(func(k canvas, dark color.RGBA) { k.text(time, k.bold, 19, 36, 38, 66, dark) })
+		}
+		k.text(time, k.bold, 19, 36, 38, 66, c.Ink)
 	}
 	from, whole := float64(t.Part*72), float64(t.Of*72)
 	head := 10 + (whole-20)*min(max(t.Fill, 0), 1) - from

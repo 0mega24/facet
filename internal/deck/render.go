@@ -131,7 +131,7 @@ func (a *App) fill(c config.Cell) place {
 
 func (a *App) tile(index int, p *place, now time.Time) draw.Tile {
 	if p.Key == nil {
-		t := draw.Tile{Behind: a.behind(index, now)}
+		t := draw.Tile{Behind: a.behind(index, now), Over: a.over(index, now)}
 		if a.cfg.Theme.Picture != "" {
 			t.Under = a.place(a.cfg.Theme.Picture, index, now)
 		}
@@ -141,8 +141,8 @@ func (a *App) tile(index int, p *place, now time.Time) draw.Tile {
 	say := func(text string) string { return config.Fill(text, v, nil) }
 	t := draw.Tile{
 		Icon: say(p.look.Icon), Label: say(p.look.Label), Badge: say(p.look.Badge), Picture: say(p.look.Picture),
-		Art: say(p.look.Art), Tint: say(p.look.Tint),
-		Big: p.look.Look == "big",
+		Tint: say(p.look.Tint),
+		Big:  p.look.Look == "big",
 	}
 	t.Look = map[string]draw.Look{
 		"": draw.Button, "button": draw.Button, "place": draw.Place, "on": draw.On, "yellow": draw.Yellow, "red": draw.Red,
@@ -158,6 +158,7 @@ func (a *App) tile(index int, p *place, now time.Time) draw.Tile {
 	if a.cfg.Theme.Picture != "" {
 		t.Under = a.place(a.cfg.Theme.Picture, index, now)
 	}
+	t.Over = a.over(index, now)
 	if t.Badge == "0" {
 		t.Badge = ""
 	}
@@ -311,11 +312,31 @@ func (a *App) behind(index int, now time.Time) draw.Slice {
 // place is the part of a picture where a key is, as if the deck were a window. Another picture fades in.
 func (a *App) place(picture string, index int, now time.Time) draw.Slice {
 	m := &a.dev.Model
+	return a.window(picture, m.Cols, m.Rows, index%m.Cols, index/m.Cols, now)
+}
+
+// over is the part of the art of the page, which is behind the first three keys of its first three rows.
+func (a *App) over(index int, now time.Time) draw.Slice {
+	const side = 3
+	m := &a.dev.Model
+	art := a.cfg.Pages[a.current()].Art
+	x, y := index%m.Cols-1, index/m.Cols
+	if m.Cols == config.PageCols {
+		x++
+	}
+	if art == "" || x < 0 || x >= side || y >= side || config.Fill(art, a.store, nil) == "" {
+		return draw.Slice{}
+	}
+	return a.window(art, side, side, x, y, now)
+}
+
+// window is the part of a picture over some keys where one of them is.
+func (a *App) window(picture string, cols, rows, x, y int, now time.Time) draw.Slice {
+	m := &a.dev.Model
 	step := m.Key + m.Gap
 	s := draw.Slice{
 		Path: source.Expand(config.Fill(picture, a.store, nil)),
-		W:    m.Cols*step - m.Gap, H: m.Rows*step - m.Gap,
-		X: index % m.Cols * step, Y: index / m.Cols * step,
+		W:    cols*step - m.Gap, H: rows*step - m.Gap, X: x * step, Y: y * step,
 	}
 	last := a.walls[picture]
 	if s.Path == "" { // the source is away for a moment

@@ -41,6 +41,7 @@ icon = "house"
 rows = [["@music", "@media", "@sound"], ["@talk", "@stream", "@games"], ["@system"]]
 
 [pages.music]
+art = "{music.cover}"
 title = "Music"
 icon = "brand/spotify"
 hold = "run playerctl --player=spotify play-pause"
@@ -48,6 +49,7 @@ about = "Opens Spotify's controls. Hold: play or pause"
 rows = [["track:3", "track-shuffle"], ["track-prev", "track-play", "track-next", "like"], ["track-progress:3", "track-copy"]]
 
 [pages.media]
+art = "{other.cover}"
 title = "Media"
 icon = "clapperboard"
 hold = "run playerctl --player={other.player} play-pause"
@@ -177,7 +179,7 @@ needs = "music.title"
 [keys.track-play]
 icon = "play"
 label = "Play"
-art = "{music.cover}"
+tint = "{music.cover}"
 press = "run playerctl --player=spotify play-pause"
 needs = "music.player"
 about = "Plays or pauses"
@@ -241,7 +243,7 @@ needs = "other.title"
 [keys.media-play]
 icon = "play"
 label = "Play"
-art = "{other.cover}"
+tint = "{other.cover}"
 press = "run playerctl --player={other.player} play-pause"
 needs = "other.player"
 about = "Plays or pauses"
