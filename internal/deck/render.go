@@ -150,6 +150,9 @@ func (a *App) tile(index int, p *place, now time.Time) draw.Tile {
 	if p.gray {
 		t.Look = draw.Gray
 	}
+	if a.cfg.Theme.Picture != "" {
+		t.Under = a.place(a.cfg.Theme.Picture, index)
+	}
 	if t.Badge == "0" {
 		t.Badge = ""
 	}
@@ -214,16 +217,11 @@ func (a *App) tile(index int, p *place, now time.Time) draw.Tile {
 // behind is the part of the page's picture that an empty key or a readout shows. The saver drifts over a
 // larger one.
 func (a *App) behind(index int, now time.Time) draw.Slice {
-	page, m := a.cfg.Pages[a.current()], &a.dev.Model
+	page := a.cfg.Pages[a.current()]
 	if page.Picture == "" {
 		return draw.Slice{}
 	}
-	step := m.Key + m.Gap
-	s := draw.Slice{
-		Path: source.Expand(config.Fill(page.Picture, a.store, nil)),
-		W:    m.Cols*step - m.Gap, H: m.Rows*step - m.Gap,
-		X: index % m.Cols * step, Y: index / m.Cols * step,
-	}
+	s := a.place(page.Picture, index)
 	if a.saving {
 		at := now.Sub(a.touched).Seconds()
 		drift := func(room int, period float64) int {
@@ -234,6 +232,17 @@ func (a *App) behind(index int, now time.Time) draw.Slice {
 		s.X, s.Y = s.X+drift(w, 97), s.Y+drift(h, 61)
 	}
 	return s
+}
+
+// place is the part of a picture where a key is, as if the deck were a window.
+func (a *App) place(picture string, index int) draw.Slice {
+	m := &a.dev.Model
+	step := m.Key + m.Gap
+	return draw.Slice{
+		Path: source.Expand(config.Fill(picture, a.store, nil)),
+		W:    m.Cols*step - m.Gap, H: m.Rows*step - m.Gap,
+		X: index % m.Cols * step, Y: index / m.Cols * step,
+	}
 }
 
 func percent(v float64) string { return fmt.Sprintf("%.0f%%", v) }

@@ -194,6 +194,7 @@ file = "~/.local/state/shell/state.json"   # JSON or TOML, read again when it ch
 
 [theme]
 from = "shell.colors"   # {"accent": "#5c89bd", "background": "#161418", ...}
+picture = "~/Pictures/wallpaper.jpg"   # optional: each key has the soft colors of its place on it
 
 [keys.print]
 type = "readout"
