@@ -68,7 +68,6 @@ type Tile struct {
 	Value   string
 	Badge   string
 	Picture string // the path of a picture that fills the key
-	Art     string // the path of one behind the icon, without the label
 	Tint    string // the path of one that gives the accent and the color of the icon
 	Part    int    // of words or progress over some keys
 	Of      int
@@ -84,6 +83,7 @@ type Tile struct {
 	Last    bool
 	Graph   [Samples]uint8
 	Behind  Slice // sharp, instead of the background
+	Over    Slice // fades out at its edges on top of the background; a button on it is only an icon
 	Under   Slice // its soft colors are the background of everything else
 }
 
@@ -159,6 +159,7 @@ func (p *Painter) Tile(t *Tile, c *Palette) *image.RGBA {
 	default:
 		draw.Draw(k.out, k.out.Bounds(), image.Black, image.Point{}, draw.Src)
 	}
+	onArt := k.art(t.Over)
 	if t.Look == Empty {
 		return k.out
 	}
@@ -180,20 +181,22 @@ func (p *Painter) Tile(t *Tile, c *Palette) *image.RGBA {
 	if k.soft != nil {
 		quiet = mix(c.Muted, c.Ink, .5)
 	}
-	if t.Behind.W > 0 { // readable on any picture, in the light theme too
+	if t.Behind.W > 0 || onArt { // readable on any picture, in the light theme too
 		ink = color.RGBA{0xff, 0xff, 0xff, 0xff}
 		quiet = ink
 	}
-	if t.Art != "" && t.Shape == Plain && look != Gray && k.cover(t.Art) {
-		if look == On {
-			k.ring(3, k.tint(t.Art, c))
+	if onArt {
+		bright := *c
+		bright.Ink = ink
+		c = &bright
+		if look == Button || look == On {
+			k.shadow(func(k canvas, dark color.RGBA) { k.icon(t.Icon, 27, 36, 36, dark) })
+			k.icon(t.Icon, 27, 36, 36, color.RGBA{0xd8, 0xd8, 0xd8, 0xd8})
+			bare := *t
+			bare.Icon, bare.Label, bare.Value, look, t = "", "", "", Readout, &bare
+		} else if look == Readout && t.Shape == Plain {
+			k.shadow(func(k canvas, dark color.RGBA) { k.words(t, dark, dark) })
 		}
-		if t.Icon != "" { // the picture shows through it
-			k.shadow(func(k canvas, dark color.RGBA) { k.icon(t.Icon, 20, 36, 56, dark) })
-			k.icon(t.Icon, 20, 36, 56, color.RGBA{0x88, 0x88, 0x88, 0x88})
-		}
-		bare := *t
-		bare.Icon, bare.Label, look, t = "", "", Readout, &bare
 	}
 	switch look {
 	case Button:
@@ -437,6 +440,31 @@ func (k canvas) graph(t *Tile, c *Palette) {
 	}
 	fill(func(int) float32 { return float32(70 * k.u) }, mix(c.Background, c.Accent, .35))
 	fill(func(i int) float32 { _, y := at(i); return y + float32(2.5*k.u) }, c.Accent)
+}
+
+// art puts a part of a picture that fades out toward the edges of the whole.
+func (k canvas) art(s Slice) bool {
+	img := k.cut(s, false)
+	if img == nil {
+		return false
+	}
+	half := float64(s.W) / 2
+	round := .15 * float64(s.W)
+	fade := func(x, y int) float64 { // by the way to the edge of a round square
+		dx, dy := math.Abs(float64(x)-half)-half+round, math.Abs(float64(y)-half)-half+round
+		inside := round - math.Hypot(max(dx, 0), max(dy, 0)) - min(max(dx, dy), 0)
+		t := min(max(inside/(.17*float64(s.W)), 0), 1)
+		return t * t * (3 - 2*t)
+	}
+	for y := range k.size {
+		off := min(max((math.Abs(2*float64(s.Y+y)/float64(s.H)-1)-.3)/.3, 0), 1)
+		dark := .15 + .35*off // more behind the words at the top and the bottom
+		for x := range k.size {
+			c := mix(img.RGBAAt(x, y), color.RGBA{A: 0xff}, dark)
+			k.out.SetRGBA(x, y, mix(k.out.RGBAAt(x, y), c, fade(s.X+x, s.Y+y)))
+		}
+	}
+	return true
 }
 
 // cover fills the key with a picture, cut to a square.

@@ -69,8 +69,9 @@ icon = "volume-2"
 rows = [["level:4"], ["fader:2"], ["fader:2"]]
 [pages.song]
 title = "Song"
+art = "{desk.wallpaper}"
 icon = "music"
-rows = [["song:3"], ["song-play", "song-copy"], ["song-time:3"]]
+rows = [["song:3"], ["song-play", "", "", "song-copy"], ["song-time:3"]]
 [pages.paint]
 title = "Paint"
 follow = ["krita"]
@@ -118,7 +119,6 @@ on = "desk.playing"
 [keys.song-play]
 icon = "play"
 label = "Play"
-art = "{desk.wallpaper}"
 press = "send desk play"
 [keys.song-copy]
 icon = "copy"
@@ -464,9 +464,9 @@ func TestSong(t *testing.T) {
 		return nil
 	})
 	b.tell(fmt.Sprintf(`{"wallpaper": %q}`, b.wall("cover.png", 300, 100, png.Encode)))
-	b.key(6, color.RGBA{0, 200, 0, 255}) // the middle of the cover
+	b.key(7, color.RGBA{0, 170, 0, 255}) // the middle of the cover
 	b.until("an icon in the color of the cover", func() error {
-		picture := b.deck().KeyPicture(7)
+		picture := b.deck().KeyPicture(9)
 		for i := range 72 * 40 {
 			if c := picture.RGBAAt(i%72, i/72); c.R > 150 && c.G < 110 {
 				return nil
@@ -474,10 +474,10 @@ func TestSong(t *testing.T) {
 		}
 		return errors.New("no red")
 	})
-	b.tap(7)
+	b.tap(9)
 	b.hears("copy\n")
 	b.until("a check mark", func() error {
-		if c := b.deck().KeyPicture(7).RGBAAt(51, 13); c.G < 150 {
+		if c := b.deck().KeyPicture(9).RGBAAt(51, 13); c.G < 150 {
 			return fmt.Errorf("it is %v", c)
 		}
 		return nil

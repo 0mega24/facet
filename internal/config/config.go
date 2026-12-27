@@ -84,6 +84,7 @@ type Page struct {
 	Badge      string     `toml:"badge"` // a value on that key
 	Rows       [][]string `toml:"rows"`
 	Picture    string     `toml:"picture"`    // the path of a picture behind the whole page
+	Art        string     `toml:"art"`        // the path of one behind the first three keys of each row
 	Left       []string   `toml:"left"`       // instead of the left column of the deck
 	Follow     []string   `toml:"follow"`     // apps that open it
 	When       string     `toml:"when"`       // and what must be true as well
@@ -130,7 +131,6 @@ type Look struct {
 	Label   string `toml:"label"`
 	Value   string `toml:"value"`
 	Picture string `toml:"picture"`
-	Art     string `toml:"art"`  // the path of a picture behind the icon
 	Tint    string `toml:"tint"` // the path of a picture that gives the key its color
 	Badge   string `toml:"badge"`
 	Look    string `toml:"look"` // on, yellow, red, gray, readout, big
@@ -153,7 +153,6 @@ func (l Look) With(o *Look) Look {
 		{&l.Label, &o.Label},
 		{&l.Value, &o.Value},
 		{&l.Picture, &o.Picture},
-		{&l.Art, &o.Art},
 		{&l.Tint, &o.Tint},
 		{&l.Badge, &o.Badge},
 		{&l.Look, &o.Look},
