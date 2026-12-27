@@ -8,7 +8,7 @@ import (
 
 // Palette is every color of the deck.
 type Palette struct {
-	Background, Raised, Ink, Muted, Accent, OnAccent, Chosen, Border, Red, Yellow color.RGBA
+	Background, Raised, Ink, Muted, Accent, OnAccent, Border, Red, Yellow color.RGBA
 }
 
 // DefaultPalette is for a desktop that gives no colors.
@@ -17,8 +17,8 @@ func DefaultPalette() Palette {
 		Background: color.RGBA{0x13, 0x11, 0x1b, 0xff}, Raised: color.RGBA{0x2a, 0x26, 0x37, 0xff},
 		Ink: color.RGBA{0xe9, 0xe8, 0xed, 0xff}, Muted: color.RGBA{0xac, 0xa6, 0xbf, 0xff},
 		Accent: color.RGBA{0xfb, 0xb6, 0xb9, 0xff}, OnAccent: color.RGBA{0x26, 0x08, 0x0a, 0xff},
-		Chosen: color.RGBA{0x6b, 0x52, 0x5d, 0xff}, Border: color.RGBA{0x3a, 0x34, 0x49, 0xff},
-		Red: color.RGBA{0xc9, 0x18, 0x4a, 0xff}, Yellow: color.RGBA{0xec, 0xd3, 0x9a, 0xff},
+		Border: color.RGBA{0x3a, 0x34, 0x49, 0xff},
+		Red:    color.RGBA{0xc9, 0x18, 0x4a, 0xff}, Yellow: color.RGBA{0xec, 0xd3, 0x9a, 0xff},
 	}
 }
 
@@ -35,7 +35,6 @@ func (p Palette) With(table map[string]any) (Palette, error) {
 		{"muted", &p.Muted},
 		{"accent", &p.Accent},
 		{"onAccent", &p.OnAccent},
-		{"chosen", &p.Chosen},
 		{"border", &p.Border},
 		{"alert", &p.Red},
 		{"yellow", &p.Yellow},
@@ -73,7 +72,7 @@ func (p Palette) Mix(to Palette, t float64) Palette {
 	return Palette{
 		mix(p.Background, to.Background, t), mix(p.Raised, to.Raised, t), mix(p.Ink, to.Ink, t),
 		mix(p.Muted, to.Muted, t), mix(p.Accent, to.Accent, t), mix(p.OnAccent, to.OnAccent, t),
-		mix(p.Chosen, to.Chosen, t), mix(p.Border, to.Border, t), mix(p.Red, to.Red, t), mix(p.Yellow, to.Yellow, t),
+		mix(p.Border, to.Border, t), mix(p.Red, to.Red, t), mix(p.Yellow, to.Yellow, t),
 	}
 }
 

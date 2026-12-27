@@ -408,7 +408,7 @@ func TestWallpaper(t *testing.T) {
 	b.key(0, left) // also in the left column
 	b.key(7, middle)
 	b.key(14, right)
-	b.key(11, left) // behind the clock too
+	b.until("the picture behind the clock", func() error { return b.is(11, 3, 3, left) }) // no digit of any hour is there
 	b.tap(11)
 	b.page("home")
 	b.hears("")

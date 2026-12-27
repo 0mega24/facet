@@ -8,8 +8,9 @@ Pages of keys on an Elgato Stream Deck, in the colors of your desktop, from one 
 | ![Sound: bars that run across keys](assets/sound.png) | ![Games, played last](assets/games.png) |
 | ![System](assets/system.png) | ![One fader for each app](assets/per-app.png) |
 
-- **You can read it at a glance.** A raised tile is a button. A tile with a tab opens a page. Text on black only tells
-  you something. The accent color is on. Red is muted, recording or live. Yellow waits for you.
+- **You can read it at a glance.** A raised tile is a button. A tile with a line under its name opens a
+  page. Text on black only tells you something. The accent color is on. Red is muted, recording or live. Yellow waits
+  for you.
 - **Bars and faders.** A bar runs across keys: tap a part for that level, or hold it and let go where it sounds right.
 - **It follows the desktop.** The colors fade with your theme, the page of an app opens with the app, and a locked
   screen locks the deck too.
