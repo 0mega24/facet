@@ -85,7 +85,7 @@ func (a *App) down(i int, now time.Time) {
 	switch p.Key.Type {
 	case "slider":
 		p.glides = true
-		a.slide(&p.place, a.level(&p.place, now)+p.Key.Max*.05*p.side(), now)
+		a.slide(&p.place, a.level(&p.place, now)+p.Key.Max/100*p.step(), now)
 		return
 	case "fader":
 		step := -5.0
@@ -196,15 +196,20 @@ func (a *App) advance(now time.Time) time.Duration {
 	return next
 }
 
-// side is -1 for the half of a slider that lowers it, and 1 for the half that raises it.
-func (p *press) side() float64 {
-	if p.Part*2 < p.Of {
+// step is what a tap does to a slider in percent: the left half lowers it, and the outer keys do more.
+func (p *press) step() float64 {
+	switch {
+	case p.Part == 0:
+		return -5
+	case p.Part == p.Of-1:
+		return 5
+	case p.Part*2 < p.Of:
 		return -1
 	}
 	return 1
 }
 
-// glide moves a slider down or up while the key is held: 28 % a second.
+// glide moves a slider while the key is held: about six taps a second.
 func (a *App) glide(p *press, now time.Time) {
 	passed := now.Sub(p.last)
 	if passed < frame*2 { // the source needs time for each step
@@ -213,7 +218,7 @@ func (a *App) glide(p *press, now time.Time) {
 	passed = min(passed, 4*frame)
 	p.last = now
 	at := a.level(&p.place, now)
-	to := min(max(at+p.Key.Max*.28*passed.Seconds()*p.side(), 0), p.Key.Max)
+	to := min(max(at+p.Key.Max/100*5.6*passed.Seconds()*p.step(), 0), p.Key.Max)
 	if to != at {
 		a.slide(&p.place, to, now)
 	}

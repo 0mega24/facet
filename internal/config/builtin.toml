@@ -22,6 +22,8 @@ builtin = "system"
 builtin = "games"
 [sources.obs]
 builtin = "obs"
+[sources.spotify]
+builtin = "spotify"
 [sources.vesktop]
 builtin = "vesktop"
 
@@ -37,7 +39,7 @@ title = "Music"
 icon = "music"
 hold = "run playerctl play-pause"
 about = "Opens Music. Hold: play or pause"
-rows = [["cover", "song", "song-time"], ["prev", "play", "next", "shuffle"]]
+rows = [["cover", "song", "song-time", "like"], ["prev", "play", "next", "shuffle"]]
 
 [pages.sound]
 title = "Sound"
@@ -171,6 +173,14 @@ on = "media.shuffle"
 needs = "media.app"
 about = "Shuffle on or off"
 
+[keys.like]
+icon = "heart"
+label = "Like"
+press = "send spotify like"
+needs = "spotify.ready"
+about = "Likes this song in Spotify, or takes it back"
+states = [{ when = "spotify.liked", label = "Liked", look = "on" }]
+
 # ---- Sound ----
 
 [keys.sound]
@@ -178,7 +188,7 @@ type = "slider"
 label = "Sound"
 value = "audio.level"
 set = "send audio level {to}"
-about = "The left half lowers it, the right half raises it. Hold: it goes on until you let go"
+about = "The left half lowers it, the right half raises it: 5 at the ends, 1 in the middle. Hold: it goes on until you let go"
 states = [{ when = "audio.muted", label = "Muted", look = "gray" }]
 
 [keys.mic-level]
@@ -186,7 +196,7 @@ type = "slider"
 label = "Mic"
 value = "audio.mic_level"
 set = "send audio mic-level {to}"
-about = "The left half lowers it, the right half raises it. Hold: it goes on until you let go"
+about = "The left half lowers it, the right half raises it: 5 at the ends, 1 in the middle. Hold: it goes on until you let go"
 states = [{ when = "audio.mic_muted", label = "Muted", look = "gray" }]
 
 [keys.per-app]

@@ -11,8 +11,8 @@ Pages of keys on an Elgato Stream Deck, in the colors of your desktop, from one 
 - **You can read it at a glance.** A raised tile is a button. A tile with a line under its name opens a
   page. Text on black only tells you something. The accent color is on. Red is muted, recording or live. Yellow waits
   for you.
-- **Bars and faders.** A bar runs across keys: tap its left half for less and its right half for
-  more, or hold it and let go where it sounds right.
+- **Bars and faders.** A bar runs across keys: tap its left half for less and its right half for more, by 5 at the ends
+  and by 1 in the middle, or hold it and let go where it sounds right.
 - **It follows the desktop.** The colors fade with your theme, the page of an app opens with the app, and a locked
   screen locks the deck too.
 - **Built in:** sound with one fader for each app, music, Minecraft with Prism Launcher, Steam, OBS, Vesktop, processor,
@@ -91,6 +91,18 @@ Without Nix, copy `vencord/` to `src/userplugins/facet` of a Vencord checkout an
 
 The plugin only reads. The names go to a file in `$XDG_RUNTIME_DIR` that only you can open, and the deck shows none of
 them on a locked screen.
+
+## Spotify likes
+
+The Like key on the Music page shows whether you like this song, and a tap changes that. It uses Spotify's web API with
+an app of your own:
+
+1. Make an app at [developer.spotify.com/dashboard](https://developer.spotify.com/dashboard): any name, the redirect URI
+   `http://127.0.0.1:8473/callback`, and "Web API". Spotify wants a Premium account for this.
+2. Run `facet spotify CLIENT-ID` with the Client ID of that app and say yes in the browser.
+
+facet asks once for each song. The login stays in `~/.local/state/facet/spotify.json`, which only you can open, and it
+reaches only your likes.
 
 ## Your own pages
 
