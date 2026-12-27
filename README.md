@@ -147,7 +147,7 @@ of four keys, and `@mine` is the key that opens the page `mine`. A page or key w
 | `art` | a picture behind the icon, such as the cover of an album |
 | `tint` | a picture whose main color the key has, instead of that of the wallpaper |
 | `press`, `hold` | actions; a hold is 0.6 s |
-| `on` | a condition: the key has the accent |
+| `on` | a condition: the key has the accent; a long text of a readout runs only while it is true |
 | `needs` | a condition: without it, the key is gray |
 | `states` | `[{ when = "audio.mic_muted", icon = "mic-off", label = "Muted", look = "red" }]`: the first that is true changes the key |
 | `from` | a list, such as `audio.apps`: one key for each item, with `{item.name}` |

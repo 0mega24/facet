@@ -171,6 +171,7 @@ about = "The next song. Hold: 10 seconds on"
 type = "readout"
 value = "{music.title}"
 label = "{music.artist}"
+on = "music.playing"
 needs = "music.title"
 
 [keys.track-play]
@@ -233,6 +234,7 @@ about = "Shuffle on or off"
 type = "readout"
 value = "{other.title}"
 label = "{other.artist}"
+on = "other.playing"
 needs = "other.title"
 
 [keys.media-play]

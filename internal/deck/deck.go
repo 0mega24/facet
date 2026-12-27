@@ -88,8 +88,10 @@ type change struct {
 
 // running is a text over some keys.
 type running struct {
-	text  string
-	since time.Time
+	text string
+	on   bool
+	ran  time.Duration
+	at   time.Time // of ran
 }
 
 // playing is a progress between two reports of its source.

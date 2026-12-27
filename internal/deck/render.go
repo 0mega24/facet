@@ -220,12 +220,18 @@ func (a *App) tile(index int, p *place, now time.Time) draw.Tile {
 		}
 		if t.Of > 1 {
 			text := t.Value + "\n" + t.Label
-			if a.texts[p.Name].text != text {
-				a.texts[p.Name] = running{text, now}
+			r := a.texts[p.Name]
+			if r.text != text {
+				r = running{text: text}
 			}
+			if r.on {
+				r.ran += now.Sub(r.at)
+			}
+			r.on, r.at = p.Key.On == "" || p.Key.IfOn.True(v), now
+			a.texts[p.Name] = r
 			if a.painter.Runs(t.Value, t.Label) {
-				a.moving = true
-				t.Run = now.Sub(a.texts[p.Name].since).Seconds()
+				a.moving = a.moving || r.on
+				t.Run = r.ran.Seconds()
 			}
 		}
 	}
