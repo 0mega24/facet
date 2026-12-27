@@ -17,6 +17,7 @@ import (
 	"github.com/0mega24/facet/internal/config"
 	"github.com/0mega24/facet/internal/deck"
 	"github.com/0mega24/facet/internal/hid"
+	"github.com/0mega24/facet/internal/source"
 )
 
 func main() {
@@ -42,7 +43,7 @@ func root() *cobra.Command {
 	home := os.Getenv("HOME")
 	usual := filepath.Join(cmp.Or(os.Getenv("XDG_CONFIG_HOME"), home+"/.config"), "facet", "config.toml")
 	c.PersistentFlags().StringVarP(&path, "config", "c", usual, "the file with your pages")
-	c.AddCommand(page(), do(), put(), drop(), values(), check(&path), preview(&path), sim(&path), try())
+	c.AddCommand(page(), do(), put(), drop(), values(), check(&path), preview(&path), sim(&path), try(), spotify())
 	return c
 }
 
@@ -130,6 +131,26 @@ func values() *cobra.Command {
 			out := json.NewEncoder(c.OutOrStdout())
 			out.SetIndent("", "  ")
 			return out.Encode(answer.Values)
+		},
+	}
+}
+
+func spotify() *cobra.Command {
+	return &cobra.Command{
+		Use: "spotify CLIENT-ID", Short: "Let the Like key know and change your likes", Args: cobra.ExactArgs(1),
+		Long: "Make an app at https://developer.spotify.com/dashboard with the Web API and the redirect URI\n" +
+			source.SpotifyBack + "\nand give its Client ID here. A browser opens, and you say yes once.",
+		RunE: func(c *cobra.Command, args []string) error {
+			err := source.NewSpotify().Login(c.Context(), args[0], func(address string) {
+				fmt.Fprintln(c.OutOrStdout(), "Say yes in the browser:", address)
+				_ = source.Spawn(c.Context(), "xdg-open "+config.Quote(address))
+			})
+			if err != nil {
+				return err
+			}
+			fmt.Fprintln(c.OutOrStdout(), "Done.")
+			_, _ = ask("do", "send spotify check") // facet may not run yet
+			return nil
 		},
 	}
 }

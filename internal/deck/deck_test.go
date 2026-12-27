@@ -333,21 +333,21 @@ func TestLevels(t *testing.T) {
 		return errors.Join(b.is(1, 20, 47, accent), b.is(1, 50, 47, raised), b.is(2, 36, 47, raised))
 	})
 	b.tap(3)
-	b.hears("level 15\n")
+	b.hears("level 11\n")
 	b.tap(4)
-	b.hears("level 15\nlevel 20\n")
+	b.hears("level 11\nlevel 16\n")
 	b.tap(2)
-	b.hears("level 15\nlevel 20\nlevel 15\n")
+	b.hears("level 11\nlevel 16\nlevel 15\n")
 	b.until("a bar of 15 %", func() error { return errors.Join(b.is(1, 36, 47, accent), b.is(1, 66, 47, raised)) })
 	b.tap(6) // the upper half of the fader
-	b.hears("level 15\nlevel 20\nlevel 15\napp 55 Web Player\n")
+	b.hears("level 11\nlevel 16\nlevel 15\napp 55 Web Player\n")
 	b.tap(11)
-	b.hears("level 15\nlevel 20\nlevel 15\napp 55 Web Player\napp 50 Web Player\n")
+	b.hears("level 11\nlevel 16\nlevel 15\napp 55 Web Player\napp 50 Web Player\n")
 
 	b.tell(`{"level": 50}`)
 	time.Sleep(800 * time.Millisecond) // the bar follows its source again
 	b.hold(1, 900*time.Millisecond)
-	steps := strings.Fields(strings.ReplaceAll(strings.TrimPrefix(b.said(), "level 15\nlevel 20\nlevel 15\napp 55 Web Player\napp 50 Web Player\n"), "level ", ""))
+	steps := strings.Fields(strings.ReplaceAll(strings.TrimPrefix(b.said(), "level 11\nlevel 16\nlevel 15\napp 55 Web Player\napp 50 Web Player\n"), "level ", ""))
 	if len(steps) < 6 || steps[0] != "45" || steps[len(steps)-1] > "38" || steps[len(steps)-1] < "20" {
 		t.Errorf("a glide down for 0.6 s = %v, want 45, and small steps to about 28", steps)
 	}

@@ -176,6 +176,8 @@ func open(def *config.Source) (Func, error) {
 		return obs(options), nil
 	case "shale":
 		return shale, nil
+	case "spotify":
+		return NewSpotify().follow, nil
 	case "vesktop":
 		return vesktop, nil
 	}

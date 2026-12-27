@@ -174,7 +174,7 @@ type Source struct {
 
 // Builtins are the sources that need no program of the user.
 func Builtins() []string {
-	return []string{"audio", "media", "system", "games", "obs", "shale", "vesktop"}
+	return []string{"audio", "media", "system", "games", "obs", "shale", "spotify", "vesktop"}
 }
 
 // file is one read file, for messages with a line.

@@ -10,6 +10,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -218,6 +219,93 @@ func TestVesktop(t *testing.T) {
 	write(t, call, `{"pid": 4194305, "channel": "General", "mentions": 3}`)
 	s.want("mentions", nil)
 	s.want("channel", nil)
+}
+
+// TestSpotify logs in, likes a song and takes it back, with a new refresh token each time as Spotify gives them.
+func TestSpotify(t *testing.T) {
+	dir := t.TempDir()
+	var mu sync.Mutex
+	const song = "spotify:track:4uLU6hMCjMI75M1A2tKUQC"
+	likes, tokens := map[string]bool{}, 0
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		defer mu.Unlock()
+		uri := r.URL.Query().Get("uris")
+		switch {
+		case r.URL.Path == "/api/token":
+			code, old := r.PostFormValue("code"), r.PostFormValue("refresh_token")
+			if r.PostFormValue("client_id") != "me" || code != "yes" && old != fmt.Sprintf("refresh%d", tokens) {
+				http.Error(w, `{"error": "invalid_grant"}`, http.StatusBadRequest)
+				return
+			}
+			tokens++
+			fmt.Fprintf(w, `{"access_token": "access%d", "expires_in": 3600, "refresh_token": "refresh%d"}`, tokens, tokens)
+		case r.Header.Get("Authorization") != fmt.Sprintf("Bearer access%d", tokens):
+			http.Error(w, "who are you", http.StatusUnauthorized)
+		case r.URL.Path == "/me/library/contains":
+			fmt.Fprintf(w, "[%t]", likes[uri])
+		case r.URL.Path == "/me/library" && r.Method == http.MethodPut:
+			likes[uri] = true
+		case r.URL.Path == "/me/library" && r.Method == http.MethodDelete:
+			delete(likes, uri)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer server.Close()
+	player := filepath.Join(dir, "bin", "playerctl")
+	write(t, player, "#!/bin/sh\necho /com/spotify/track/4uLU6hMCjMI75M1A2tKUQC\nwhile [ ! -e "+dir+"/ad ]; do sleep 0.02; done\necho /com/spotify/ad/1\nexec sleep 60\n")
+	if err := os.Chmod(player, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", filepath.Dir(player)+":"+os.Getenv("PATH"))
+	file := filepath.Join(dir, "state", "spotify.json")
+	open := func() *Spotify { return &Spotify{accounts: server.URL, api: server.URL, file: file} }
+
+	s := runSource(t, open().follow)
+	if err := s.say("like"); err == nil {
+		t.Error("a like without a login is no error")
+	}
+	err := open().Login(t.Context(), "me", func(address string) {
+		u, err := url.Parse(address)
+		if err != nil {
+			t.Error(err)
+			return
+		}
+		for state, want := range map[string]int{"guess": http.StatusNotFound, u.Query().Get("state"): http.StatusOK} {
+			answer, err := http.Get(SpotifyBack + "?code=yes&state=" + state)
+			if err != nil {
+				t.Error(err)
+				return
+			}
+			_ = answer.Body.Close()
+			if answer.StatusCode != want {
+				t.Errorf("the way back with the state %q gives %s", state, answer.Status)
+			}
+		}
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info, err := os.Stat(file); err != nil || info.Mode().Perm() != 0o600 {
+		t.Errorf("the login is in %v, %v", info, err)
+	}
+	for _, step := range []struct {
+		say  string
+		want bool
+	}{{"check", false}, {"like", true}, {"like", false}, {"like", true}} {
+		if err := s.say(step.say); err != nil {
+			t.Error(err)
+		}
+		s.want("liked", step.want)
+		mu.Lock()
+		if likes[song] != step.want {
+			t.Errorf("after %q Spotify has %v", step.say, likes)
+		}
+		mu.Unlock()
+	}
+	write(t, filepath.Join(dir, "ad"), "")
+	s.want("liked", nil)
 }
 
 func TestFile(t *testing.T) {
