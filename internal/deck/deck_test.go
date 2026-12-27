@@ -121,6 +121,7 @@ press = "send desk play"
 [keys.song-copy]
 icon = "copy"
 label = "Copy"
+tint = "{desk.wallpaper}"
 press = "send desk copy"
 confirm = true
 [keys.song-time]
@@ -417,8 +418,14 @@ func TestSong(t *testing.T) {
 	if inked(1) == nil || inked(3) == nil {
 		t.Error("a short title is on more than one key")
 	}
-	b.until("half of the line", func() error { return errors.Join(b.is(11, 36, 50, accent), b.is(12, 18, 50, accent)) })
-	if b.is(12, 60, 50, accent) == nil || b.is(13, 36, 50, accent) == nil {
+	line := func(index, x int) error { // so thin that its color is soft
+		if c := b.deck().KeyPicture(index).RGBAAt(x, 50); int(c.G) < int(c.R)+40 {
+			return fmt.Errorf("no line at %d of key %d: %v", x, index, c)
+		}
+		return nil
+	}
+	b.until("half of the line", func() error { return errors.Join(line(11, 36), line(12, 18)) })
+	if line(12, 60) == nil || line(13, 36) == nil {
 		t.Error("the line is full too early")
 	}
 	still := func() bool {
@@ -441,12 +448,21 @@ func TestSong(t *testing.T) {
 	})
 	b.tell(`{"playing": false, "title": "A title that is too long for one key"}`)
 	b.until("a long title on all keys", func() error { return errors.Join(inked(1), inked(2), inked(3)) })
-	time.Sleep(2500 * time.Millisecond)
+	time.Sleep(3500 * time.Millisecond)
 	if still() {
 		t.Error("the long title does not run")
 	}
 	b.tell(fmt.Sprintf(`{"wallpaper": %q}`, b.wall("cover.png", 300, 100, png.Encode)))
-	b.key(6, color.RGBA{0, 106, 0, 255}) // the middle of the cover, darker
+	b.key(6, color.RGBA{0, 200, 0, 255}) // the middle of the cover
+	b.until("an icon in the color of the cover", func() error {
+		picture := b.deck().KeyPicture(7)
+		for i := range 72 * 40 {
+			if c := picture.RGBAAt(i%72, i/72); c.R > 150 && c.G < 110 {
+				return nil
+			}
+		}
+		return errors.New("no red")
+	})
 	b.tap(7)
 	b.hears("copy\n")
 	b.until("a check mark", func() error {

@@ -18,8 +18,8 @@ const (
 	titleSize = 24
 	leastSize = 14.5
 	underSize = 14.5
-	runSpeed  = 36. // in a second
-	runRest   = 2.  // seconds at the start of each round
+	runSpeed  = 18. // in a second
+	runRest   = 3.  // seconds at the start of each round
 	runSpace  = 48
 )
 
@@ -65,7 +65,7 @@ func (p *Painter) wide(s string, face *typeface, size float64) float64 {
 
 // progress is a thin line over some keys. The part that has played is a wave that moves while it plays.
 func (k canvas) progress(t *Tile, c *Palette) {
-	const middle, thick, high, long, space = 50, 4, 4.5, 30, 28
+	const middle, thick, high, long, space = 50, 3, 1.8, 36, 28
 	ink := c.Ink
 	switch t.Part {
 	case 0:
@@ -95,7 +95,7 @@ func (k canvas) progress(t *Tile, c *Palette) {
 		}
 		put(r.LineTo, left, at(left)+thick/2)
 		r.ClosePath()
-		r.Draw(k.out, k.out.Bounds(), image.NewUniform(k.tint(t.Art, c)), image.Point{})
+		r.Draw(k.out, k.out.Bounds(), image.NewUniform(c.Accent), image.Point{})
 	}
 	k.box(head-from-5.5, middle-5.5, 11, 11, 5.5, ink)
 }

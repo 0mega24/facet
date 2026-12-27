@@ -141,7 +141,7 @@ func (a *App) tile(index int, p *place, now time.Time) draw.Tile {
 	say := func(text string) string { return config.Fill(text, v, nil) }
 	t := draw.Tile{
 		Icon: say(p.look.Icon), Label: say(p.look.Label), Badge: say(p.look.Badge), Picture: say(p.look.Picture),
-		Art: say(p.look.Art),
+		Art: say(p.look.Art), Tint: say(p.look.Tint),
 		Big: p.look.Look == "big",
 	}
 	t.Look = map[string]draw.Look{
