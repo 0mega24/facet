@@ -122,12 +122,14 @@ pkgs.testers.runNixOSTest {
     with subtest("sound"):
         fake("tap 2")
         page("sound")
+        user("pactl set-sink-volume @DEFAULT_SINK@ 50%")
+        until("facet hears of it", lambda: values()["audio"]["level"] == 50)
         fake("tap 2")
-        until("50 %", lambda: "50%" in user("pactl get-sink-volume @DEFAULT_SINK@"))
+        until("45 %", lambda: "45%" in user("pactl get-sink-volume @DEFAULT_SINK@"))
         fake("hold 4 1000")
         time.sleep(0.5)
         level = values()["audio"]["level"]
-        assert 55 <= level <= 85, f"a glide up from 50 % for 0.7 s ends at {level}"
+        assert 55 <= level <= 85, f"up from 45 % for a second ends at {level}"
         shot("sound")
         fake("tap 14")
         page("per-app")
