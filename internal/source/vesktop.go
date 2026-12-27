@@ -1,8 +1,10 @@
 package source
 
 import (
+	"bufio"
 	"context"
 	"errors"
+	"fmt"
 	"maps"
 	"net"
 	"os"
@@ -27,8 +29,21 @@ func vesktop(ctx context.Context, emit func(map[string]any), commands <-chan Com
 		if text == "" {
 			return nil
 		}
-		_, err = conn.Write([]byte("run-shortcut " + text + "\n"))
-		return err
+		if err := conn.SetDeadline(time.Now().Add(10 * time.Second)); err != nil {
+			return err
+		}
+		if _, err := conn.Write([]byte("run-shortcut " + text + "\n")); err != nil {
+			return err
+		}
+		// Vesktop crashes when nobody is there for its answer.
+		answer, err := bufio.NewReader(conn).ReadString('\n')
+		if err != nil {
+			return fmt.Errorf("vesktop gives no answer: %w", err)
+		}
+		if answer = strings.TrimSpace(answer); answer != "ok" {
+			return fmt.Errorf("vesktop says %q", answer)
+		}
+		return nil
 	}
 	tick := time.NewTicker(time.Second / 4)
 	defer tick.Stop()

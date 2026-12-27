@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"log"
-	"math"
 	"os"
 	"os/exec"
 	"slices"
@@ -86,6 +85,7 @@ func (a *App) down(i int, now time.Time) {
 	switch p.Key.Type {
 	case "slider":
 		p.glides = true
+		a.slide(&p.place, a.level(&p.place, now)+p.Key.Max*.05*p.side(), now)
 		return
 	case "fader":
 		step := -5.0
@@ -115,9 +115,6 @@ func (a *App) up(i int, now time.Time) {
 		return
 	}
 	if p.glides {
-		if now.Sub(p.since) < glideAfter {
-			a.slide(&p.place, float64(p.Part+1)*p.Key.Max/float64(p.Of), now)
-		}
 		a.teach.pressed(i, "tap")
 		return
 	}
@@ -199,7 +196,15 @@ func (a *App) advance(now time.Time) time.Duration {
 	return next
 }
 
-// glide moves a slider to the end of the pressed part, and from the first part down to nothing: 28 % a second.
+// side is -1 for the half of a slider that lowers it, and 1 for the half that raises it.
+func (p *press) side() float64 {
+	if p.Part*2 < p.Of {
+		return -1
+	}
+	return 1
+}
+
+// glide moves a slider down or up while the key is held: 28 % a second.
 func (a *App) glide(p *press, now time.Time) {
 	passed := now.Sub(p.last)
 	if passed < frame*2 { // the source needs time for each step
@@ -207,18 +212,11 @@ func (a *App) glide(p *press, now time.Time) {
 	}
 	passed = min(passed, 4*frame)
 	p.last = now
-	at, goal := a.level(&p.place, now), float64(p.Part+1)*p.Key.Max/float64(p.Of)
-	if p.Part == 0 {
-		goal = 0
+	at := a.level(&p.place, now)
+	to := min(max(at+p.Key.Max*.28*passed.Seconds()*p.side(), 0), p.Key.Max)
+	if to != at {
+		a.slide(&p.place, to, now)
 	}
-	step := p.Key.Max * .28 * passed.Seconds()
-	if math.Abs(goal-at) <= step {
-		if at != goal {
-			a.slide(&p.place, goal, now)
-		}
-		return
-	}
-	a.slide(&p.place, at+math.Copysign(step, goal-at), now)
 }
 
 func (a *App) slide(p *place, to float64, now time.Time) {

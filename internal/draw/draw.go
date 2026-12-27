@@ -260,6 +260,9 @@ func (k canvas) across(t *Tile, c *Palette) {
 		right = 68
 		k.text(t.Value, k.bold, 19, 36, 27, 64, c.Ink)
 	}
+	if !t.First && !t.Last {
+		k.icon(t.Icon, 22, 36, 20, c.Muted)
+	}
 	end := left + (right-left)*t.Fill
 	k.bar(left, right, t.First, t.Last, c.Raised)
 	if t.Fill > 0 {

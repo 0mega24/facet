@@ -242,11 +242,11 @@ func (b *bench) page(want string) {
 	})
 }
 
-// key waits until a key has a color near its left edge, where only its background is.
+// key waits until a key has a color at the left, above the words: a wide clock reaches the edge.
 func (b *bench) key(index int, want color.RGBA) {
 	b.Helper()
 	b.until(fmt.Sprintf("key %d", index), func() error {
-		return b.is(index, 4, 36, want)
+		return b.is(index, 4, 12, want)
 	})
 }
 
@@ -331,23 +331,27 @@ func TestLevels(t *testing.T) {
 	b.until("a bar of 10 %", func() error {
 		return errors.Join(b.is(1, 20, 47, accent), b.is(1, 50, 47, raised), b.is(2, 36, 47, raised))
 	})
+	b.tap(3)
+	b.hears("level 15\n")
+	b.tap(4)
+	b.hears("level 15\nlevel 20\n")
 	b.tap(2)
-	b.hears("level 50\n")
-	b.until("a bar of 50 %", func() error { return errors.Join(b.is(2, 60, 47, accent), b.is(3, 36, 47, raised)) })
+	b.hears("level 15\nlevel 20\nlevel 15\n")
+	b.until("a bar of 15 %", func() error { return errors.Join(b.is(1, 36, 47, accent), b.is(1, 66, 47, raised)) })
 	b.tap(6) // the upper half of the fader
-	b.hears("level 50\napp 55 Web Player\n")
+	b.hears("level 15\nlevel 20\nlevel 15\napp 55 Web Player\n")
 	b.tap(11)
-	b.hears("level 50\napp 55 Web Player\napp 50 Web Player\n")
+	b.hears("level 15\nlevel 20\nlevel 15\napp 55 Web Player\napp 50 Web Player\n")
 
 	b.tell(`{"level": 50}`)
 	time.Sleep(800 * time.Millisecond) // the bar follows its source again
 	b.hold(1, 900*time.Millisecond)
-	steps := strings.Fields(strings.ReplaceAll(strings.TrimPrefix(b.said(), "level 50\napp 55 Web Player\napp 50 Web Player\n"), "level ", ""))
-	if len(steps) < 6 || steps[0] < "45" || steps[len(steps)-1] > "42" || steps[len(steps)-1] < "25" {
-		t.Errorf("a glide down for 0.6 s = %v, want small steps from 50 to about 33", steps)
+	steps := strings.Fields(strings.ReplaceAll(strings.TrimPrefix(b.said(), "level 15\nlevel 20\nlevel 15\napp 55 Web Player\napp 50 Web Player\n"), "level ", ""))
+	if len(steps) < 6 || steps[0] != "45" || steps[len(steps)-1] > "38" || steps[len(steps)-1] < "20" {
+		t.Errorf("a glide down for 0.6 s = %v, want 45, and small steps to about 28", steps)
 	}
 	time.Sleep(100 * time.Millisecond)
-	if n := strings.Count(b.said(), "\n"); n > 3+len(steps)+1 {
+	if n := strings.Count(b.said(), "\n"); n > 5+len(steps)+1 {
 		t.Errorf("the glide went on after the release")
 	}
 }
@@ -452,6 +456,10 @@ func TestSleep(t *testing.T) {
 			return nil
 		})
 	}
+	light(70)
+	b.tell(`{"locked": true}`)
+	light(17) // a quarter
+	b.tell(`{"locked": false}`)
 	light(70)
 	b.tell(`{"awake": false}`)
 	light(0)
