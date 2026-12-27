@@ -306,7 +306,7 @@ tint = "{music.cover}"
 press = "send spotify like"
 needs = "spotify.ready"
 about = "Likes this song in Spotify, or takes it back"
-states = [{ when = "spotify.liked", label = "Liked", look = "on" }]
+states = [{ when = "spotify.liked", icon = "filled/heart", label = "Liked" }]
 
 # ---- Sound ----
 
