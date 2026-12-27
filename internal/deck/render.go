@@ -131,7 +131,11 @@ func (a *App) fill(c config.Cell) place {
 
 func (a *App) tile(index int, p *place, now time.Time) draw.Tile {
 	if p.Key == nil {
-		return draw.Tile{Behind: a.behind(index, now)}
+		t := draw.Tile{Behind: a.behind(index, now)}
+		if a.cfg.Theme.Picture != "" {
+			t.Under = a.place(a.cfg.Theme.Picture, index, now)
+		}
+		return t
 	}
 	v := scope{store: a.store, item: p.item}
 	say := func(text string) string { return config.Fill(text, v, nil) }
@@ -151,7 +155,7 @@ func (a *App) tile(index int, p *place, now time.Time) draw.Tile {
 		t.Look = draw.Gray
 	}
 	if a.cfg.Theme.Picture != "" {
-		t.Under = a.place(a.cfg.Theme.Picture, index)
+		t.Under = a.place(a.cfg.Theme.Picture, index, now)
 	}
 	if t.Badge == "0" {
 		t.Badge = ""
@@ -191,7 +195,7 @@ func (a *App) tile(index int, p *place, now time.Time) draw.Tile {
 			}
 			break
 		}
-		t = draw.Tile{Look: draw.Readout, Shape: draw.Graph}
+		t = draw.Tile{Look: draw.Readout, Shape: draw.Graph, Behind: t.Behind, Under: t.Under}
 		h := a.history[p.Key.Value]
 		end := len(h) - draw.Samples*(p.Of-1-p.Part)
 		for i := range t.Graph {
@@ -221,7 +225,7 @@ func (a *App) behind(index int, now time.Time) draw.Slice {
 	if page.Picture == "" {
 		return draw.Slice{}
 	}
-	s := a.place(page.Picture, index)
+	s := a.place(page.Picture, index, now)
 	if a.saving {
 		at := now.Sub(a.touched).Seconds()
 		drift := func(room int, period float64) int {
@@ -234,16 +238,32 @@ func (a *App) behind(index int, now time.Time) draw.Slice {
 	return s
 }
 
-// place is the part of a picture where a key is, as if the deck were a window.
-func (a *App) place(picture string, index int) draw.Slice {
+// place is the part of a picture where a key is, as if the deck were a window. Another picture fades in.
+func (a *App) place(picture string, index int, now time.Time) draw.Slice {
 	m := &a.dev.Model
 	step := m.Key + m.Gap
-	return draw.Slice{
+	s := draw.Slice{
 		Path: source.Expand(config.Fill(picture, a.store, nil)),
 		W:    m.Cols*step - m.Gap, H: m.Rows*step - m.Gap,
 		X: index % m.Cols * step, Y: index / m.Cols * step,
 	}
+	last := a.walls[picture]
+	if s.Path == "" { // the source is away for a moment
+		s.Path = last.path
+	}
+	if last.path != s.Path {
+		a.painter.Load(s)
+		last = change{path: s.Path, from: last.path, since: time.Now()}
+		a.walls[picture] = last
+	}
+	if t := float64(now.Sub(last.since)) / float64(wallTime); last.from != "" && t < 1 {
+		s.From, s.Fade = last.from, smooth(max(t, 0))
+	}
+	return s
 }
+
+// smooth is slow at both ends.
+func smooth(t float64) float64 { return t * t * (3 - 2*t) }
 
 func percent(v float64) string { return fmt.Sprintf("%.0f%%", v) }
 
