@@ -106,15 +106,18 @@ type Cell struct {
 // Key is what one key shows and does.
 type Key struct {
 	Look    `toml:",inline"`
-	Type    string  `toml:"type"`   // button, readout, slider, fader, graph
-	Set     string  `toml:"set"`    // slider and fader: the action with {to}
-	On      string  `toml:"on"`     // when it has the accent
-	Needs   string  `toml:"needs"`  // the key is gray without it
-	From    string  `toml:"from"`   // a list: one key for each item, as {item...}
-	Repeat  bool    `toml:"repeat"` // a hold presses again and again
-	Guest   string  `toml:"guest"`  // when it stands in the last column of Home
-	Max     float64 `toml:"max"`    // slider and fader: the level at the end, 100
-	States  []State `toml:"states"` // the first that is true changes the key
+	Type    string  `toml:"type"`    // button, readout, slider, fader, graph, progress
+	Set     string  `toml:"set"`     // slider and fader: the action with {to}
+	On      string  `toml:"on"`      // when it has the accent
+	Needs   string  `toml:"needs"`   // the key is gray without it
+	From    string  `toml:"from"`    // a list: one key for each item, as {item...}
+	Repeat  bool    `toml:"repeat"`  // a hold presses again and again
+	Guest   string  `toml:"guest"`   // when it stands in the last column of Home
+	Max     float64 `toml:"max"`     // slider and fader: the level at the end, 100
+	Level   string  `toml:"level"`   // progress: the value that the bar shows
+	Whole   string  `toml:"whole"`   // progress: the value of a full bar
+	Confirm bool    `toml:"confirm"` // a press shows a check mark
+	States  []State `toml:"states"`  // the first that is true changes the key
 	IfOn    Expr    `toml:"-"`
 	IfNeeds Expr    `toml:"-"`
 	IfGuest Expr    `toml:"-"`
@@ -126,6 +129,7 @@ type Look struct {
 	Label   string `toml:"label"`
 	Value   string `toml:"value"`
 	Picture string `toml:"picture"`
+	Art     string `toml:"art"` // the path of a picture behind the icon
 	Badge   string `toml:"badge"`
 	Look    string `toml:"look"` // on, yellow, red, gray, readout, big
 	Press   string `toml:"press"`
@@ -147,6 +151,7 @@ func (l Look) With(o *Look) Look {
 		{&l.Label, &o.Label},
 		{&l.Value, &o.Value},
 		{&l.Picture, &o.Picture},
+		{&l.Art, &o.Art},
 		{&l.Badge, &o.Badge},
 		{&l.Look, &o.Look},
 		{&l.Press, &o.Press},
@@ -411,7 +416,7 @@ func wordOf(err error) string {
 
 // Check reads the conditions of a key and checks its names. A key that comes while the program runs needs it too.
 func (c *Config) Check(k *Key) (err error) {
-	types := []string{"", "button", "readout", "slider", "fader", "graph"}
+	types := []string{"", "button", "readout", "slider", "fader", "graph", "progress"}
 	if !slices.Contains(types, k.Type) {
 		return wrong{"type", fmt.Sprintf("there is no type %q; there are %s", k.Type, strings.Join(types[1:], ", "))}
 	}
@@ -501,11 +506,11 @@ func (c *Config) row(row []string, room int) ([]Cell, error) {
 		if k == nil {
 			return nil, wrong{quoted, fmt.Sprintf("there is no key %q", name)}
 		}
-		if width > 1 && k.Type != "slider" && k.Type != "graph" && k.From == "" {
-			return nil, wrong{quoted, fmt.Sprintf("%q: only a slider, a graph or a list is wider than one key", entry)}
+		if width > 1 && slices.Contains([]string{"", "button", "fader"}, k.Type) && k.From == "" {
+			return nil, wrong{quoted, fmt.Sprintf("%q: only a slider, a graph, a readout, a progress bar or a list is wider than one key", entry)}
 		}
-		if width == 1 && k.Type == "slider" {
-			return nil, wrong{quoted, fmt.Sprintf("%q: a slider needs a width, such as %s:4", entry, name)}
+		if width == 1 && (k.Type == "slider" || k.Type == "progress") {
+			return nil, wrong{quoted, fmt.Sprintf("%q: a %s needs a width, such as %s:4", entry, k.Type, name)}
 		}
 		for i := range width {
 			cells = append(cells, Cell{Name: name, Key: k, Part: i, Of: width})

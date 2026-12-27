@@ -306,7 +306,7 @@ func (a *App) result(r *result) {
 	switch {
 	case r.err != nil:
 		a.edges[r.key] = edge{draw.Failed, time.Now().Add(failedTime)}
-	case r.took > 500*time.Millisecond && r.took < time.Minute: // a longer one was a program, not an action
+	case a.places[r.key].Key != nil && a.places[r.key].Key.Confirm, r.took > 500*time.Millisecond && r.took < time.Minute: // a longer one was a program, not an action
 		a.edges[r.key] = edge{draw.Done, time.Now().Add(doneTime)}
 	}
 }

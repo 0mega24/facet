@@ -187,6 +187,9 @@ func title(name string) string {
 	if name == "" {
 		return name
 	}
+	if len(name) <= 3 { // VLC, MPV, OBS
+		return strings.ToUpper(name)
+	}
 	return strings.ToUpper(name[:1]) + name[1:]
 }
 

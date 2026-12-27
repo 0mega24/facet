@@ -106,16 +106,16 @@ pkgs.testers.runNixOSTest {
         fake(f"tap {MIC}")
         until("the mic is on", lambda: "no" in user("pactl get-source-mute @DEFAULT_SOURCE@"))
 
-    with subtest("music"):
-        fake("tap 1")
-        page("music")
-        until("it plays", lambda: values()["media"].get("playing"))
-        shot("music")
+    with subtest("media"):
+        fake("tap 12")
+        page("media")
+        until("it plays", lambda: values()["other"].get("playing"))
+        shot("media")
         fake("tap 7")
         until("it pauses", lambda: "Paused" in user("playerctl status"))
-        until("facet knows", lambda: not values()["media"]["playing"])
+        until("facet knows", lambda: not values()["other"]["playing"])
         before = float(user("playerctl position"))
-        fake("hold 8 800")
+        fake("tap 8")
         until("10 seconds on", lambda: float(user("playerctl position")) >= before + 9)
         fake(f"tap {HOME}")
 
@@ -151,7 +151,7 @@ pkgs.testers.runNixOSTest {
         shot("guest")
 
     with subtest("facet try walks through a page"):
-        user("touch /tmp/answers /tmp/try.out; systemd-run --user --unit try sh -c 'tail -f /tmp/answers | facet try -o /tmp/try.md music > /tmp/try.out'")
+        user("touch /tmp/answers /tmp/try.out; systemd-run --user --unit try sh -c 'tail -f /tmp/answers | facet try -o /tmp/try.md media > /tmp/try.out'")
         for n, (key, answer) in enumerate([(HOME, ""), (MIC, ""), (6, "n it stays"), (7, ""), (8, "s"), (9, "q")], 1):
             # The Enter of a person is the line break, so there is none here.
             until(f"key {n} is lit", lambda: machine.succeed("cat /tmp/try.out").count("... did it work?") == n - 1 and machine.succeed("cat /tmp/try.out").split("work?")[-1].strip())
@@ -167,7 +167,7 @@ pkgs.testers.runNixOSTest {
         machine.wait_for_file("/tmp/try.md")
         report = machine.succeed("cat /tmp/try.md")
         print(report)
-        assert report.count("- works") == 3 and "- fails: Previous (it stays)" in report, report
+        assert report.count("- works") == 3 and "- fails: 10 s (it stays)" in report, report
         page("home")
 
     with subtest("a deck that is unplugged comes back"):

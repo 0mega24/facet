@@ -16,6 +16,12 @@ dials = [
 builtin = "audio"
 [sources.media]
 builtin = "media"
+[sources.music]
+builtin = "media"
+options = { player = "spotify" }
+[sources.other]
+builtin = "media"
+options = { ignore = "spotify" }
 [sources.system]
 builtin = "system"
 [sources.games]
@@ -32,14 +38,21 @@ builtin = "vesktop"
 [pages.home]
 title = "Home"
 icon = "house"
-rows = [["@music", "@sound", "@talk"], ["@games", "@stream"], ["@system"]]
+rows = [["@music", "@sound", "@talk"], ["@games", "@stream"], ["@system", "@media"]]
 
 [pages.music]
 title = "Music"
-icon = "music"
-hold = "run playerctl play-pause"
-about = "Opens Music. Hold: play or pause"
-rows = [["cover", "song", "song-time", "like"], ["prev", "play", "next", "shuffle"]]
+icon = "brand/spotify"
+hold = "run playerctl --player=spotify play-pause"
+about = "Opens Spotify's controls. Hold: play or pause"
+rows = [["track:3", "track-shuffle"], ["track-prev", "track-play", "track-next", "like"], ["track-progress:3", "track-copy"]]
+
+[pages.media]
+title = "Media"
+icon = "clapperboard"
+hold = "run playerctl --player={other.player} play-pause"
+about = "Opens the controls of browsers and video players. Hold: play or pause"
+rows = [["media:3", "media-app"], ["media-back", "media-play", "media-forward", "media-next"], ["media-progress:3", "media-copy"]]
 
 [pages.sound]
 title = "Sound"
@@ -123,23 +136,7 @@ type = "readout"
 look = "big"
 value = "{clock.minute}"
 
-# ---- Music ----
-
-[keys.cover]
-type = "readout"
-icon = "music"
-picture = "{media.cover}"
-
-[keys.song]
-type = "readout"
-value = "{media.title}"
-label = "{media.artist}"
-
-[keys.song-time]
-type = "readout"
-value = "{media.position|time}"
-label = "of {media.length|time}"
-needs = "media.length"
+# ---- Music and media ----
 
 [keys.prev]
 icon = "skip-back"
@@ -165,13 +162,121 @@ hold = "run playerctl position 10+"
 needs = "media.app"
 about = "The next song. Hold: 10 seconds on"
 
-[keys.shuffle]
+[keys.track]
+type = "readout"
+value = "{music.title}"
+label = "{music.artist}"
+needs = "music.title"
+
+[keys.track-play]
+icon = "play"
+label = "Play"
+art = "{music.cover}"
+press = "run playerctl --player=spotify play-pause"
+needs = "music.player"
+about = "Plays or pauses"
+states = [{ when = "music.playing", icon = "pause", label = "Pause", look = "on" }]
+
+[keys.track-prev]
+icon = "skip-back"
+label = "Previous"
+press = "run playerctl --player=spotify previous"
+hold = "run playerctl --player=spotify position 10-"
+needs = "music.player"
+about = "The song before. Hold: 10 seconds back"
+
+[keys.track-next]
+icon = "skip-forward"
+label = "Next"
+press = "run playerctl --player=spotify next"
+hold = "run playerctl --player=spotify position 10+"
+needs = "music.player"
+about = "The next song. Hold: 10 seconds on"
+
+[keys.track-progress]
+type = "progress"
+level = "music.position"
+whole = "music.length"
+label = "{music.position|time}"
+value = "{music.length|time}"
+needs = "music.length"
+
+[keys.track-copy]
+icon = "copy"
+label = "Copy"
+press = "run printf %s {music.link} | wl-copy"
+hold = "run printf '%s - %s' {music.title} {music.artist} | wl-copy"
+confirm = true
+needs = "music.title"
+about = "Copies the link. Hold: the title and the artist"
+
+[keys.track-shuffle]
 icon = "shuffle"
 label = "Shuffle"
-press = "run playerctl shuffle Toggle"
-on = "media.shuffle"
-needs = "media.app"
+press = "run playerctl --player=spotify shuffle Toggle"
+on = "music.shuffle"
+needs = "music.player"
 about = "Shuffle on or off"
+
+[keys.media]
+type = "readout"
+value = "{other.title}"
+label = "{other.artist}"
+needs = "other.title"
+
+[keys.media-play]
+icon = "play"
+label = "Play"
+art = "{other.cover}"
+press = "run playerctl --player={other.player} play-pause"
+needs = "other.player"
+about = "Plays or pauses"
+states = [{ when = "other.playing", icon = "pause", label = "Pause", look = "on" }]
+
+[keys.media-back]
+icon = "rewind"
+label = "10 s"
+press = "run playerctl --player={other.player} position 10-"
+hold = "run playerctl --player={other.player} previous"
+needs = "other.player"
+about = "10 seconds back. Hold: the one before"
+
+[keys.media-forward]
+icon = "fast-forward"
+label = "10 s"
+press = "run playerctl --player={other.player} position 10+"
+needs = "other.player"
+about = "10 seconds on"
+
+[keys.media-next]
+icon = "skip-forward"
+label = "Next"
+press = "run playerctl --player={other.player} next"
+needs = "other.player"
+about = "The next one"
+
+[keys.media-progress]
+type = "progress"
+level = "other.position"
+whole = "other.length"
+label = "{other.position|time}"
+value = "{other.length|time}"
+needs = "other.length"
+
+[keys.media-copy]
+icon = "copy"
+label = "Copy"
+press = "run printf %s {other.link} | wl-copy"
+hold = "run printf '%s - %s' {other.title} {other.artist} | wl-copy"
+confirm = true
+needs = "other.title"
+about = "Copies the link. Hold: the title and the artist"
+
+[keys.media-app]
+type = "readout"
+icon = "{other.icon}"
+label = "{other.name}"
+needs = "other.player"
 
 [keys.like]
 icon = "heart"

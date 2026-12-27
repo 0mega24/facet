@@ -66,6 +66,10 @@ rows = [[], [], ["hour"]]
 title = "Levels"
 icon = "volume-2"
 rows = [["level:4"], ["fader:2"], ["fader:2"]]
+[pages.song]
+title = "Song"
+icon = "music"
+rows = [["song:3"], ["song-play", "song-copy"], ["song-time:3"]]
 [pages.paint]
 title = "Paint"
 follow = ["krita"]
@@ -105,6 +109,24 @@ type = "slider"
 label = "Level"
 value = "desk.level"
 set = "send desk level {to}"
+[keys.song]
+type = "readout"
+value = "{desk.title}"
+label = "{desk.artist}"
+[keys.song-play]
+icon = "play"
+label = "Play"
+art = "{desk.wallpaper}"
+press = "send desk play"
+[keys.song-copy]
+icon = "copy"
+label = "Copy"
+press = "send desk copy"
+confirm = true
+[keys.song-time]
+type = "progress"
+level = "desk.position"
+whole = "desk.length"
 [keys.fader]
 type = "fader"
 from = "desk.apps"
@@ -356,6 +378,43 @@ func TestLevels(t *testing.T) {
 	if n := strings.Count(b.said(), "\n"); n > 5+len(steps)+1 {
 		t.Errorf("the glide went on after the release")
 	}
+}
+
+func TestSong(t *testing.T) {
+	t.Parallel()
+	b := start(t, "mk2", awake)
+	b.page("home")
+	if _, err := deck.Ask(b.socket(), &deck.Request{Do: "page", Args: []string{"song"}}); err != nil {
+		t.Fatal(err)
+	}
+	b.page("song")
+	inked := func(index int) error {
+		picture := b.deck().KeyPicture(index)
+		for i := range 72 * 72 {
+			if picture.RGBAAt(i%72, i/72).G > 150 {
+				return nil
+			}
+		}
+		return errors.New("no words")
+	}
+	b.tell(`{"title": "Two words", "artist": "Me", "position": 50, "length": 100}`)
+	b.until("a word on each key", func() error { return errors.Join(inked(1), inked(2)) })
+	if inked(3) == nil {
+		t.Error("two words reach the third key")
+	}
+	b.until("half of the bar", func() error {
+		return errors.Join(b.is(11, 36, 47, accent), b.is(12, 18, 47, accent), b.is(12, 54, 47, raised), b.is(13, 36, 47, raised))
+	})
+	b.tell(fmt.Sprintf(`{"wallpaper": %q}`, b.wall("cover.png", 300, 100, png.Encode)))
+	b.key(6, color.RGBA{0, 106, 0, 255}) // the middle of the cover, darker
+	b.tap(7)
+	b.hears("copy\n")
+	b.until("a check mark", func() error {
+		if c := b.deck().KeyPicture(7).RGBAAt(51, 13); c.G < 150 {
+			return fmt.Errorf("it is %v", c)
+		}
+		return nil
+	})
 }
 
 func TestLock(t *testing.T) {

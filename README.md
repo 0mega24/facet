@@ -63,7 +63,7 @@ Without Nix: `go install github.com/0mega24/facet/cmd/facet@latest`, then give y
 KERNEL=="hidraw*", SUBSYSTEM=="hidraw", KERNELS=="*:0FD9:*", TAG+="uaccess"
 ```
 
-facet uses `pactl` for sound, `playerctl` for music and `wtype` for keystrokes, when they are there.
+facet uses `pactl` for sound, `playerctl` for music, `wl-copy` for the clipboard and `wtype` for keystrokes, when they are there.
 
 
 ## Discord
@@ -139,15 +139,18 @@ of four keys, and `@mine` is the key that opens the page `mine`. A page or key w
 
 | Setting | |
 |---|---|
-| `type` | `button`, `readout`, `slider`, `fader` or `graph` |
+| `type` | `button`, `readout`, `slider`, `fader`, `graph` or `progress` |
 | `icon` | a Lucide name, `brand/<name>` of Simple Icons, or a PNG next to the file |
-| `label`, `value`, `badge`, `picture` | text with `{values}` in it |
+| `label`, `value`, `badge`, `picture` | text with `{values}` in it; a readout can run over some keys, such as `track:3` |
+| `art` | a picture behind the icon, such as the cover of an album |
 | `press`, `hold` | actions; a hold is 0.6 s |
 | `on` | a condition: the key has the accent |
 | `needs` | a condition: without it, the key is gray |
 | `states` | `[{ when = "audio.mic_muted", icon = "mic-off", label = "Muted", look = "red" }]`: the first that is true changes the key |
 | `from` | a list, such as `audio.apps`: one key for each item, with `{item.name}` |
 | `set` | slider and fader: the action with `{to}` |
+| `level`, `whole` | progress: the values of the bar, with `label` at its start and `value` at its end |
+| `confirm` | a press shows a check mark |
 | `repeat` | a hold presses again and again |
 | `guest` | a condition: the key stands on Home while it is true |
 

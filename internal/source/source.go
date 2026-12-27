@@ -167,7 +167,7 @@ func open(def *config.Source) (Func, error) {
 	case "audio":
 		return audio, nil
 	case "media":
-		return media, nil
+		return media(options), nil
 	case "system":
 		return system, nil
 	case "games":
